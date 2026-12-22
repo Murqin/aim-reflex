@@ -1,0 +1,314 @@
+.Root {
+    width: 100%;
+    height: 100%;
+    font-family: Stratum2, "Arial Unicode MS";
+    color: #f3efe8;
+}
+
+.Root Label {
+    font-family: Stratum2, "Arial Unicode MS";
+}
+
+/* Live statistics */
+
+.Stats {
+    horizontal-align: center;
+    vertical-align: top;
+    margin-top: 92px;
+    flow-children: right;
+    background-color: #14161ab8;
+    border-radius: 6px;
+    border-bottom: 2px solid #ff8a2b;
+    padding: 6px 10px 5px 10px;
+    transition-property: opacity;
+    transition-duration: 0.15s;
+    opacity: 1;
+}
+
+.Stats.Hidden,
+.HUD_SCOREBOARD_VISIBLE .Stats,
+.HUD_BUYMENU_VISIBLE .Stats {
+    opacity: 0;
+}
+
+.Stat {
+    flow-children: down;
+    width: 84px;
+}
+
+.StatValue {
+    horizontal-align: center;
+    font-size: 26px;
+    font-weight: bold;
+    color: #ffffff;
+}
+
+.StatLabel {
+    horizontal-align: center;
+    font-size: 12px;
+    letter-spacing: 1px;
+    color: #b9b2a6;
+}
+
+.Stats.Minimal {
+    background-color: #14161a70;
+    border-bottom: 0px solid #ff8a2b;
+}
+
+.Stats.Minimal .StatLabel,
+.Stats.Minimal .Stat_kpm,
+.Stats.Minimal .Stat_headshots,
+.Stats.Minimal .Stat_streak {
+    visibility: collapse;
+}
+
+/* Overlay cards */
+
+.Overlay {
+    width: 100%;
+    height: 100%;
+    background-color: #0b0d10a0;
+    visibility: collapse;
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: 0.12s;
+}
+
+.Overlay.Open {
+    visibility: visible;
+    opacity: 1;
+}
+
+.Card {
+    horizontal-align: center;
+    vertical-align: center;
+    flow-children: down;
+    background-color: #16181df2;
+    border-radius: 10px;
+    border-top: 3px solid #ff8a2b;
+    padding: 28px 34px 28px 34px;
+}
+
+.MenuCard {
+    width: 1080px;
+}
+
+.ResultCard {
+    width: 720px;
+}
+
+.Header,
+.Columns,
+.Footer,
+.ResultStats {
+    width: 100%;
+    flow-children: right;
+}
+
+.Titles {
+    width: fill-parent-flow(1);
+    flow-children: down;
+}
+
+.Title {
+    font-size: 40px;
+    font-weight: bold;
+    letter-spacing: 3px;
+    color: #ffffff;
+}
+
+.Subtitle {
+    font-size: 18px;
+    color: #b9b2a6;
+}
+
+.Columns {
+    margin-top: 22px;
+}
+
+.WeaponColumn {
+    width: 360px;
+    flow-children: down;
+    margin-right: 36px;
+}
+
+.WeaponGrid {
+    width: 100%;
+    margin-top: 10px;
+    flow-children: right-wrap;
+}
+
+.OptionColumn {
+    width: fill-parent-flow(1);
+    flow-children: down;
+}
+
+.Row {
+    width: 100%;
+    height: 40px;
+    margin-bottom: 9px;
+    flow-children: right;
+}
+
+.RowTitle {
+    width: 120px;
+    vertical-align: center;
+    font-size: 19px;
+    color: #b9b2a6;
+}
+
+.Segments {
+    width: fill-parent-flow(1);
+    height: 100%;
+    flow-children: right;
+}
+
+.Segment {
+    width: fill-parent-flow(1);
+    height: 38px;
+    margin-right: 6px;
+    border-radius: 5px;
+    background-color: #262a31;
+    border: 1px solid #363b44;
+    transition-property: background-color, border-color;
+    transition-duration: 0.08s;
+}
+
+.Segment:hover {
+    background-color: #343a44;
+    border: 1px solid #5a6270;
+}
+
+.Segment.Selected {
+    background-color: #ff8a2b;
+    border: 1px solid #ffb070;
+}
+
+.ButtonText {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 18px;
+    color: #f3efe8;
+}
+
+.Segment.Selected .ButtonText {
+    color: #1a1108;
+    font-weight: bold;
+}
+
+.Weapon {
+    width: 174px;
+    height: 58px;
+    margin-bottom: 7px;
+}
+
+.Step {
+    width: 58px;
+}
+
+.Counter {
+    width: 74px;
+    height: 100%;
+}
+
+.Counter Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 26px;
+    font-weight: bold;
+    color: #ffffff;
+}
+
+.Footer {
+    margin-top: 20px;
+}
+
+.Hint {
+    width: fill-parent-flow(1);
+    vertical-align: center;
+    font-size: 17px;
+    color: #8d877c;
+}
+
+.Primary,
+.Ghost {
+    height: 50px;
+    min-width: 170px;
+    border-radius: 6px;
+    transition-property: background-color;
+    transition-duration: 0.08s;
+}
+
+.Primary {
+    background-color: #ff8a2b;
+}
+
+.Primary:hover {
+    background-color: #ffa860;
+}
+
+.Primary .ButtonText {
+    color: #1a1108;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+.Ghost {
+    background-color: #262a31;
+}
+
+.Ghost:hover {
+    background-color: #3a414c;
+}
+
+/* Results */
+
+.ResultCard .Subtitle,
+.Score {
+    horizontal-align: center;
+}
+
+.Score {
+    font-size: 72px;
+    font-weight: bold;
+    color: #ffffff;
+}
+
+.BestLine {
+    horizontal-align: center;
+    flow-children: right;
+    margin-bottom: 18px;
+}
+
+.BestText {
+    font-size: 20px;
+    color: #b9b2a6;
+}
+
+.RecordTag {
+    visibility: collapse;
+    margin-right: 10px;
+    padding: 2px 8px 0px 8px;
+    border-radius: 4px;
+    background-color: #ff8a2b;
+    color: #1a1108;
+    font-size: 17px;
+    font-weight: bold;
+}
+
+.Record .RecordTag {
+    visibility: visible;
+}
+
+.ResultStats .Stat {
+    width: fill-parent-flow(1);
+}
+
+.ResultCard .Primary {
+    width: fill-parent-flow(1);
+    margin-left: 10px;
+}
+
+.ResultCard .Ghost {
+    width: fill-parent-flow(1);
+}

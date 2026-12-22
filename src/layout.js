@@ -1,0 +1,36 @@
+// Arena geometry shared by the map generator and the game script.
+// Everything is described for the north side and rotated around the platform for the other three.
+
+export const COURT = 896;
+export const WALL = 1056;
+export const PLATFORM = { radius: 136, height: 48, clip: 116 };
+/** Bots that get this close to the centre have reached the player. */
+export const BREACH_RADIUS = 225;
+
+export const COVER = { width: 112, depth: 32, height: 84 };
+export const COLUMN_X = [-640, -384, -128, 128, 384, 640];
+export const COLUMN_Y = 920;
+
+/** Corner planters, as [inner, outer] on both axes. */
+export const PLANTER = { inner: 592, outer: 768 };
+
+const BAY_X = [-512, -256, 0, 256, 512];
+const COVER_X = [-288, 0, 288];
+const COVER_Y = 576;
+const GATE_X = [-432, -144, 144, 432];
+const SIDES = [0, 1, 2, 3];
+
+export function rotate({ x, y }, side) {
+    for (let i = 0; i < side; i++) [x, y] = [-y, x];
+    return { x, y };
+}
+
+const onAllSides = (points) => SIDES.flatMap((side) => points.map((p) => ({ side, ...rotate(p, side) })));
+
+const DOORS = onAllSides(BAY_X.map((x) => ({ x, y: COURT - 36 })));
+/** Spawn portals. `door` lies past the portico so bots leave it without clipping a column. */
+export const BAYS = onAllSides(BAY_X.map((x) => ({ x, y: WALL + 36 }))).map((b, i) => ({ ...b, door: DOORS[i] }));
+export const COVERS = onAllSides(COVER_X.map((x) => ({ x, y: COVER_Y }))).map((c, i) => ({ ...c, name: `cover_${i}` }));
+export const COLUMNS = onAllSides(COLUMN_X.map((x) => ({ x, y: COLUMN_Y })));
+/** Gaps between covers that rushing bots run through. */
+export const GATES = onAllSides(GATE_X.map((x) => ({ x, y: COVER_Y })));

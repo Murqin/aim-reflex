@@ -1,0 +1,4 @@
+"AddonInfo"
+{
+	"maps"	"aim_reflex_modern"
+}

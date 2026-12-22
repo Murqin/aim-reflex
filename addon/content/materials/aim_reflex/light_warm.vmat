@@ -1,0 +1,14 @@
+Layer0
+{
+	shader "csgo_unlitgeneric.vfx"
+
+	F_UNLIT 1
+	TextureColor "[1.000000 1.000000 1.000000 0.000000]"
+	g_vColorTint "[1.000000 0.780000 0.500000 0.000000]"
+	g_bFogEnabled "0"
+
+	SystemAttributes
+	{
+		PhysicsSurfaceProperties "glass"
+	}
+}

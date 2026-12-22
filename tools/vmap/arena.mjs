@@ -1,0 +1,261 @@
+import { mesh, entity, mapDocument } from "./world.mjs";
+import { box, prism, mat } from "./shapes.mjs";
+import { COURT, WALL, PLATFORM, COVER, COVERS, COLUMN_X, COLUMN_Y, PLANTER, rotate } from "../../src/layout.js";
+import { BOTS } from "../../src/settings.js";
+
+const M = {
+    paving: mat("stone/ground/stone_ground_clean_01", 192),
+    loggiaFloor: mat("cbble/tile_floor_6/tile_floor_6", 192),
+    inlay: mat("de_overpass/tile/tile_floor_2a", 96),
+    plaster: mat("ar_baggage/baggage_plaster_wall_smooth_01", 192),
+    stucco: mat("cs_italy/hpe_plaster_tan_wall", 192),
+    concrete: mat("de_overpass/concrete/concrete_16", 160),
+    plinth: mat("de_overpass/concrete/concrete_12", 128),
+    wood: mat("de_inferno/wood/inferno_wood_floor_01", 128),
+    soil: mat("cs_italy/ground/ground_soil_1", 128),
+    dark: mat("aim_reflex/metal_dark", 64),
+    bronze: mat("aim_reflex/metal_bronze", 64),
+    glass: mat("aim_reflex/glass_dark", 64),
+    warm: mat("aim_reflex/light_warm", 64),
+    accent: mat("aim_reflex/light_accent", 64),
+    clip: mat("tools/toolsplayerclip", 64),
+};
+
+const WINDOW_X = [-768, -512, -256, 0, 256, 512, 768];
+const BAY_X = [-512, -256, 0, 256, 512];
+const PORTAL = { half: 40, height: 128, depth: 72 };
+
+const turn = (faces, side) => faces.map((f) => ({
+    ...f,
+    points: f.points.map(([x, y, z]) => {
+        const r = rotate({ x, y }, side);
+        return [r.x, r.y, z];
+    }),
+}));
+
+/** One side of the courtyard. Spans run from -outer to +inner so four rotated copies tile the corners without overlap. */
+function facade() {
+    const parts = [];
+    const add = (faces, options) => parts.push({ faces, options });
+
+    // Portico
+    for (const x of COLUMN_X) {
+        const y = COLUMN_Y;
+        add(box([x - 20, y - 20, 14], [x + 20, y + 20, 188], { all: M.concrete, top: null, bottom: null }));
+        add(box([x - 27, y - 27, 0], [x + 27, y + 27, 14], { all: M.dark, bottom: null }));
+        add(box([x - 25, y - 25, 188], [x + 25, y + 25, 200], { all: M.bronze, top: null }));
+    }
+    add(box([COURT, COURT, 0], [COURT + 48, COURT + 48, 232], { all: M.concrete, top: null, bottom: null }));
+    add(box([-COURT, COURT, 200], [COURT, COURT + 48, 232], { all: M.concrete, top: null }));
+    add(box([-COURT, COURT + 48, 201], [COURT, COURT + 50, 206], { all: M.warm, north: null }));
+    add(box([-WALL, COURT + 48, 208], [COURT + 48, WALL, 232], { all: M.wood, top: null, side: null }));
+    add(box([-WALL, COURT + 48, -16], [COURT + 48, WALL, 0], { all: M.loggiaFloor, side: null, bottom: null }));
+
+    // Rear wall with the portals bots walk out of
+    const edges = [-WALL, ...BAY_X.flatMap((x) => [x - PORTAL.half, x + PORTAL.half]), WALL];
+    for (let i = 0; i < edges.length; i += 2) {
+        const x0 = edges[i], x1 = edges[i + 1];
+        add(box([x0, WALL, 0], [x1, WALL + 24, PORTAL.height], { all: M.plaster, top: null, bottom: null, north: null }));
+        const l = i ? x0 + 6 : x0, r = i + 2 < edges.length ? x1 - 6 : x1;
+        add(box([l, WALL - 5, 0], [r, WALL, 18], { all: M.plinth, bottom: null, north: null }));
+    }
+    // One continuous band above the doors: separate lintels were baked at a different brightness than the wall beside them.
+    add(box([-WALL, WALL, PORTAL.height], [WALL, WALL + 24, 232], { all: M.plaster, top: null, bottom: null, side: null, south: M.plaster }));
+    add(box([-WALL, WALL - 3, PORTAL.height], [WALL - 3, WALL, PORTAL.height + 6], { all: M.bronze, north: null, east: null, west: null }));
+    for (const x of BAY_X) {
+        const { half: h, height: t, depth: d } = PORTAL;
+        add(box([x - h, WALL, t - 1], [x + h, WALL + 24, t], { all: M.dark, top: null, side: null }));
+        add(box([x - h, WALL, -16], [x + h, WALL + d, 0], { all: M.dark, side: null, bottom: null }));
+        add(box([x - h - 8, WALL + 24, 0], [x - h, WALL + d, t], { all: M.dark, top: null, bottom: null, west: null, north: null }));
+        add(box([x + h, WALL + 24, 0], [x + h + 8, WALL + d, t], { all: M.dark, top: null, bottom: null, east: null, north: null }));
+        add(box([x - h, WALL + d, 0], [x + h, WALL + d + 8, t], { all: M.bronze, top: null, bottom: null, north: null, east: null, west: null }));
+        add(box([x - h, WALL + 24, t], [x + h, WALL + d, t + 8], { all: M.dark, top: null, side: null }));
+        add(box([x - h - 6, WALL - 6, 0], [x - h, WALL, t + 6], { all: M.bronze, bottom: null, north: null }));
+        add(box([x + h, WALL - 6, 0], [x + h + 6, WALL, t + 6], { all: M.bronze, bottom: null, north: null }));
+        add(box([x - h, WALL - 6, t], [x + h, WALL, t + 6], { all: M.bronze, north: null, east: null, west: null }));
+        add(box([x - h + 8, WALL - 3, t + 14], [x + h - 8, WALL, t + 17], { all: M.warm, north: null }));
+    }
+
+    // Upper storey
+    add(box([-COURT - 48, COURT, 232], [COURT, COURT + 48, 440], { all: M.stucco, bottom: null, top: null, north: null }));
+    add(box([-COURT - 48, COURT - 8, 232], [COURT - 8, COURT, 246], { all: M.concrete, north: null }));
+    add(box([-COURT - 48, COURT - 18, 440], [COURT - 18, COURT + 48, 456], { all: M.concrete, north: null, top: null }));
+    add(box([-COURT - 48, COURT - 22, 456], [COURT - 22, COURT + 48, 462], M.dark));
+    for (const x of WINDOW_X) {
+        const w = 42, z0 = 284, z1 = 404, y = COURT;
+        add(box([x - w, y - 2, z0], [x + w, y, z1], { all: M.glass, north: null }));
+        add(box([x - w - 6, y - 7, z0], [x - w, y, z1], { all: M.dark, north: null }));
+        add(box([x + w, y - 7, z0], [x + w + 6, y, z1], { all: M.dark, north: null }));
+        add(box([x - w - 6, y - 7, z1], [x + w + 6, y, z1 + 6], { all: M.dark, north: null }));
+        add(box([x - 2, y - 5, z0], [x + 2, y - 2, z1], { all: M.dark, north: null }));
+        add(box([x - w - 12, y - 14, z0 - 8], [x + w + 12, y, z0], { all: M.concrete, north: null }));
+    }
+    return parts;
+}
+
+function court() {
+    const c = COURT + 48, out = [];
+    const add = (faces, options) => out.push({ faces, options });
+    add(box([-c, -c, -16], [c, c, 0], { all: M.paving, side: null, bottom: null }));
+
+    for (const side of [0, 1, 2, 3]) {
+        const at = (faces, options) => add(turn(faces, side), options);
+        // Thin raised strips stand in for flush inlays: no coplanar faces to fight over.
+        at(box([-372, 356, 0], [356, 372, 0.5], { all: M.inlay, bottom: null }));
+        at(box([-COURT, COURT - 20, 0], [COURT - 20, COURT, 0.5], { all: M.inlay, bottom: null }));
+        at(box([-6, 190, 0], [6, 356, 0.5], { all: M.bronze, bottom: null }));
+
+        // Corner planter with a bench wrapped around its inner corner
+        const { inner: p, outer: q } = PLANTER;
+        at(box([p, p, 0], [q, p + 12, 30], { all: M.concrete, bottom: null }));
+        at(box([p, q - 12, 0], [q, q, 30], { all: M.concrete, bottom: null }));
+        at(box([p, p + 12, 0], [p + 12, q - 12, 30], { all: M.concrete, bottom: null }));
+        at(box([q - 12, p + 12, 0], [q, q - 12, 30], { all: M.concrete, bottom: null }));
+        at(box([p + 12, p + 12, 0], [q - 12, q - 12, 24], { all: M.soil, side: null, bottom: null }));
+        at(box([p + 16, p - 26, 14], [q - 16, p - 2, 19], M.wood));
+        at(box([p + 30, p - 22, 0], [p + 36, p - 4, 14], { all: M.dark, bottom: null }));
+        at(box([q - 36, p - 22, 0], [q - 30, p - 4, 14], { all: M.dark, bottom: null }));
+    }
+
+    const r = PLATFORM.radius, h = PLATFORM.height;
+    add(prism(8, r + 48, 0, h / 3, { all: M.plinth, bottom: null }));
+    add(prism(8, r + 24, h / 3, (2 * h) / 3, { all: M.plinth, bottom: null }));
+    add(prism(8, r, (2 * h) / 3, h, { side: M.concrete, top: M.inlay, bottom: null }));
+    add(prism(8, r + 1.5, h - 8, h - 5, M.accent));
+
+    for (const cover of COVERS) {
+        const w = COVER.width / 2 + 8, d = COVER.depth / 2 + 8;
+        const [sx, sy] = cover.side % 2 ? [d, w] : [w, d];
+        add(box([cover.x - sx, cover.y - sy, 0], [cover.x + sx, cover.y + sy, 0.75], { all: M.dark, bottom: null }));
+    }
+    return out;
+}
+
+/** Covers sink into the floor when opened. Drawn raised so the probe lighting is sampled where players see them. */
+function movingCovers() {
+    const { width, depth, height } = COVER, w = width / 2, d = depth / 2;
+    return COVERS.map((cover) => {
+        const place = (faces) => {
+            const turned = turn(faces, cover.side);
+            return mesh(turned.map((f) => ({ ...f, points: f.points.map(([x, y, z]) => [x + cover.x, y + cover.y, z]) })));
+        };
+        return entity("func_movelinear", {
+            origin: [cover.x, cover.y, height / 2],
+            targetname: cover.name,
+            movedir: "90 0 0",
+            spawnflags: 0,
+            startposition: 0,
+            authoredposition: 0,
+            NoInterpolate: 0,
+            MoveWithoutPushingBlockers: 0,
+            speed: 260,
+            movedistance: height + 6,
+            blockdamage: 0,
+            rendermode: "kRenderNormal",
+            renderamt: 255,
+            rendercolor: "255 255 255",
+            disableshadows: 0,
+            meshes: [
+                place(box([-w + 5, -d + 3, 0], [w - 5, d - 3, height - 5], { all: M.concrete, top: null, bottom: null, east: null, west: null })),
+                place(box([-w, -d, 0], [-w + 5, d, height - 5], { all: M.dark, bottom: null, top: null })),
+                place(box([w - 5, -d, 0], [w, d, height - 5], { all: M.dark, bottom: null, top: null })),
+                place(box([-w, -d, height - 5], [w, d, height], M.dark)),
+                place(box([-w + 5, -d + 1.5, height - 14], [w - 5, d - 1.5, height - 11], M.accent)),
+            ],
+        });
+    });
+}
+
+function platformClip() {
+    const inner = PLATFORM.clip, outer = inner + 12, z0 = PLATFORM.height, z1 = PLATFORM.height + 200;
+    return Array.from({ length: 8 }, (_, i) => {
+        const corner = (r, k) => {
+            const a = ((k + 0.5) / 8) * 2 * Math.PI, d = r / Math.cos(Math.PI / 8);
+            return [Math.cos(a) * d, Math.sin(a) * d];
+        };
+        const [a, b, c, d] = [corner(inner, i), corner(outer, i), corner(outer, i + 1), corner(inner, i + 1)];
+        const low = [a, b, c, d].map((p) => [...p, z0]), high = [a, b, c, d].map((p) => [...p, z1]);
+        const faces = [[...low].reverse(), high, ...[0, 1, 2, 3].map((k) => [low[k], low[(k + 1) % 4], high[(k + 1) % 4], high[k]])];
+        return mesh(faces.map((points) => ({ points, ...M.clip })));
+    });
+}
+
+function lighting() {
+    return [
+        // Turned so the painted sun sits where light_environment shines from.
+        entity("env_sky", { origin: [0, 0, 300], angles: [0, 112, 0], targetname: "sky", StartDisabled: 0, skyname: "materials/skybox/sky_de_overpass_01.vmat", tint_color: "255 255 255", brightnessscale: "1.0" }),
+        entity("light_environment", {
+            origin: [0, 0, 320], angles: [46, 62, 0], enabled: 1, color: "255 232 200", brightness: "2.5", range: 512, castshadows: 1, nearclipplane: 1,
+            shadowpriority: -1, style: 0, fademindist: -250, fademaxdist: 1250, rendertocubemaps: 1, bouncescale: "1.0", renderdiffuse: 1, renderspecular: 1,
+            rendertransmissive: 1, directlight: 1, indirectlight: 1, angulardiameter: "0.6", cascadecrossfade: "0.1", cascadedistancefade: "0.05",
+            skycolor: "226 232 244", skyintensity: "1.2", skytexture: "sky", skytexturescale: "1.0", skyambientbounce: "0 0 0", sunlightminbrightness: 32,
+            skydirectlight: 1, skybouncescale: "1.0", brightnessscale: "1.0", ambient_occlusion: 0, baked_light_indexing: 1, minroughness: 0, clientSideEntity: 1,
+        }),
+        entity("env_combined_light_probe_volume", {
+            origin: [0, 0, 120], StartDisabled: 0, bakenearz: "2.0", bakefarz: "4096.0", moveable: 0, box_mins: "-1130 -1130 -118", box_maxs: "1130 1130 340",
+            voxel_size: "48.0", flood_fill: 1, voxelize: 1, light_probe_volume_from_cubemap: 0, storage: -1, indoor_outdoor_level: 0,
+            edge_fade_dists: "0 32 0", clientSideEntity: 1,
+        }),
+        entity("post_processing_volume", {
+            origin: [0, 0, 200], StartDisabled: 0, spawnflags: 4097, postprocessing: "postprocess/aim_reflex.vpost", master: 1,
+            minexposure: "1.0", maxexposure: "1.0", enableexposure: 1, fadetime: "1.0", exposurespeedup: 1, exposurespeeddown: 1,
+            meshes: [mesh(box([-64, -64, 180], [64, 64, 220], mat("tools_postprocess_volume", 64)))],
+        }),
+    ];
+}
+
+const prop = (model, origin, { yaw = 0, scale = 1, solid = 0 } = {}) =>
+    entity("prop_static", { origin, angles: [0, yaw, 0], scales: [scale, scale, scale], model: `models/${model}.vmdl`, skin: "default", solid, disableshadows: 0, bakelighting: 1 });
+
+function greenery() {
+    const trees = ["props/de_dust/hr_dust/foliage/olive_tree_01", "props/de_dust/hr_dust/foliage/olive_tree_02", "props/de_dust/hr_dust/foliage/olive_tree_03", "props/de_dust/hr_dust/foliage/olive_tree_01b"];
+    const cypress = [0, 1, 2, 3].flatMap((side) => [-860, -350, -240, 230, 720, 850].map((x, i) => {
+        const p = rotate({ x, y: WALL + 170 + (i % 2) * 60 }, side);
+        return prop(`foliage/trees/cypress_02/cypress02_large_${"abc"[(i + side) % 3]}`, [p.x, p.y, -30], { yaw: side * 50 + i * 77, scale: 1.65 + (i % 3) * 0.2 });
+    }));
+    const shrubs = [0, 1, 2, 3].flatMap((side) => [[636, 640], [724, 646], [640, 724], [722, 722]].map(([x, y], i) => {
+        const p = rotate({ x, y }, side);
+        return prop(`de_inferno/imported/imported_viburnum_davidii_bush_0${(i + side) % 3 + 1}`, [p.x, p.y, 24], { yaw: side * 40 + i * 110, scale: 0.6 });
+    }));
+    return [...cypress, ...shrubs, ...[0, 1, 2, 3].map((side) => {
+        const p = rotate({ x: 680, y: 680 }, side);
+        return prop(trees[side], [p.x, p.y, 24], { yaw: side * 97 });
+    })];
+}
+
+function porticoLights() {
+    return [0, 1, 2, 3].flatMap((side) => BAY_X.map((x) => {
+        const p = rotate({ x, y: COURT + 104 }, side);
+        return entity("light_rect", {
+            origin: [p.x, p.y, 206], angles: [90, side * 90, 0], enabled: 1, directlight: 1, brightness_units: 1, brightness_lumens: 1500, colormode: 0,
+            color: "255 206 150", range: 420, skirt: "0.1", shape: 0, size_params: "40 6 0", castshadows: 1, bouncelight: 1, bouncescale: "1.0",
+        });
+    }));
+}
+
+function spawns() {
+    const out = [];
+    for (let i = 0; i < 4; i++)
+        out.push(entity("info_player_counterterrorist", { origin: [(i % 2) * 64 - 32, Math.floor(i / 2) * 64 - 32, PLATFORM.height + 8], angles: [0, 90, 0], priority: 0, enabled: 1 }));
+    // Bots are moved to a lane the moment they appear.
+    for (let i = 0; i < BOTS.max; i++)
+        out.push(entity("info_player_terrorist", { origin: [i * 128 - 576, WALL - 50, 8], angles: [0, 270, 0], priority: 0, enabled: 1 }));
+    return out;
+}
+
+export function buildArena() {
+    const parts = [...court(), ...[0, 1, 2, 3].flatMap((side) => facade().map((p) => ({ ...p, faces: turn(p.faces, side) })))];
+    return mapDocument([
+        ...parts.map((p) => mesh(p.faces, p.options)),
+        ...platformClip(),
+        ...movingCovers(),
+        ...greenery(),
+        ...porticoLights(),
+        ...spawns(),
+        ...lighting(),
+        entity("info_map_parameters", { origin: [0, 0, 64], buying: 3, bombradius: 500, petpopulation: 0, botmaxvisiondistance: -1 }),
+        entity("point_nav_walkable", { origin: [260, 0, 16] }),
+        entity("point_script", { origin: [0, 0, 128], targetname: "arena_script", cs_script: "maps/scripts/arena.vjs" }),
+        entity("custom_hud_layout", { origin: [0, 0, 144], targetname: "arena_hud", layout: "panorama/layout/custom_game/arena.vxml", observable: 0 }),
+    ], { position: [-700, -500, 420], lookat: [0, 0, 60] });
+}
