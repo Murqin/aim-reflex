@@ -25,6 +25,11 @@ const WINDOW_X = [-768, -512, -256, 0, 256, 512, 768];
 const BAY_X = [-512, -256, 0, 256, 512];
 const PORTAL = { half: 40, height: 128, depth: 72 };
 
+const MOVES_DOWN = {
+    movedir: "90 0 0", spawnflags: 0, startposition: 0, authoredposition: 0, NoInterpolate: 0, MoveWithoutPushingBlockers: 0, blockdamage: 0,
+    rendermode: "kRenderNormal", renderamt: 255, rendercolor: "255 255 255", disableshadows: 0,
+};
+
 const turn = (faces, side) => faces.map((f) => ({
     ...f,
     points: f.points.map(([x, y, z]) => {
@@ -117,18 +122,30 @@ function court() {
         at(box([q - 36, p - 22, 0], [q - 30, p - 4, 14], { all: M.dark, bottom: null }));
     }
 
-    const r = PLATFORM.radius, h = PLATFORM.height;
-    add(prism(8, r + 48, 0, h / 3, { all: M.plinth, bottom: null }));
-    add(prism(8, r + 24, h / 3, (2 * h) / 3, { all: M.plinth, bottom: null }));
-    add(prism(8, r, (2 * h) / 3, h, { side: M.concrete, top: M.inlay, bottom: null }));
-    add(prism(8, r + 1.5, h - 8, h - 5, M.accent));
-
     for (const cover of COVERS) {
         const w = COVER.width / 2 + 8, d = COVER.depth / 2 + 8;
         const [sx, sy] = cover.side % 2 ? [d, w] : [w, d];
         add(box([cover.x - sx, cover.y - sy, 0], [cover.x + sx, cover.y + sy, 0.75], { all: M.dark, bottom: null }));
     }
     return out;
+}
+
+/** Sinks into the floor for training on level ground. */
+function movingPlatform() {
+    const { radius: r, height: h, lip } = PLATFORM;
+    return entity("func_movelinear", {
+        origin: [0, 0, h / 2],
+        targetname: "platform",
+        ...MOVES_DOWN,
+        speed: 120,
+        movedistance: h - lip,
+        meshes: [
+            prism(8, r + 48, 0, h / 3, { all: M.plinth, bottom: null }),
+            prism(8, r + 24, h / 3, (2 * h) / 3, { all: M.plinth, bottom: null }),
+            prism(8, r, (2 * h) / 3, h, { side: M.concrete, top: M.inlay, bottom: null }),
+            prism(8, r + 1.5, h - 8, h - 5, M.accent),
+        ].map((faces) => mesh(faces)),
+    });
 }
 
 /** Covers sink into the floor when opened. Drawn raised so the probe lighting is sampled where players see them. */
@@ -142,19 +159,9 @@ function movingCovers() {
         return entity("func_movelinear", {
             origin: [cover.x, cover.y, height / 2],
             targetname: cover.name,
-            movedir: "90 0 0",
-            spawnflags: 0,
-            startposition: 0,
-            authoredposition: 0,
-            NoInterpolate: 0,
-            MoveWithoutPushingBlockers: 0,
+            ...MOVES_DOWN,
             speed: 260,
             movedistance: height + 6,
-            blockdamage: 0,
-            rendermode: "kRenderNormal",
-            renderamt: 255,
-            rendercolor: "255 255 255",
-            disableshadows: 0,
             meshes: [
                 place(box([-w + 5, -d + 3, 0], [w - 5, d - 3, height - 5], { all: M.concrete, top: null, bottom: null, east: null, west: null })),
                 place(box([-w, -d, 0], [-w + 5, d, height - 5], { all: M.dark, bottom: null, top: null })),
@@ -167,7 +174,7 @@ function movingCovers() {
 }
 
 function platformClip() {
-    const inner = PLATFORM.clip, outer = inner + 12, z0 = PLATFORM.height, z1 = PLATFORM.height + 200;
+    const inner = PLATFORM.clip, outer = inner + 12, z0 = 0, z1 = PLATFORM.height + 200;
     return Array.from({ length: 8 }, (_, i) => {
         const corner = (r, k) => {
             const a = ((k + 0.5) / 8) * 2 * Math.PI, d = r / Math.cos(Math.PI / 8);
@@ -248,6 +255,7 @@ export function buildArena() {
     return mapDocument([
         ...parts.map((p) => mesh(p.faces, p.options)),
         ...platformClip(),
+        movingPlatform(),
         ...movingCovers(),
         ...greenery(),
         ...porticoLights(),

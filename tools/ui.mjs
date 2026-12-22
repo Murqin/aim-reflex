@@ -1,6 +1,6 @@
 import { CHOICES, TOGGLES } from "../src/settings.js";
 
-const TITLES = { weapon: "Weapon", movement: "Movement", speed: "Speed", sector: "Sector", covers: "Covers", goal: "Goal", hud: "HUD" };
+const TITLES = { weapon: "Weapon", movement: "Movement", speed: "Speed", sector: "Sector", platform: "Platform", covers: "Covers", goal: "Goal", hud: "HUD" };
 const TOGGLE_LABELS = { armor: "Armor + helmet", headshot: "Headshot only", noreload: "No reload" };
 
 const button = (id, label, cls) => `<Button id="${id}" class="${cls}"><Label class="ButtonText" text="${label}" /></Button>`;

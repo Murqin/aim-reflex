@@ -3,6 +3,7 @@ import { PLATFORM } from "./layout.js";
 import { sanitize, applyButton, bestKey, choice } from "./settings.js";
 import { createStats, recordShot, recordHit, recordKill, breakStreak, summarize, formatTime } from "./stats.js";
 import { setBotCount, updateBots, redeployBots, onBotKilled, forgetBot, botPositions } from "./bots.js";
+import { setPlatform, standingHeight, lowestHeight } from "./platform.js";
 import { setCovers, updateCovers } from "./covers.js";
 import { isLayout, forgetScreen, showMenu, showResults, isMenuOpen, isResultsOpen, drawSettings, drawStats, drawResults } from "./ui.js";
 
@@ -54,12 +55,13 @@ function equip() {
 }
 
 function placeOnPlatform(pawn) {
-    pawn.Teleport({ position: { x: 0, y: 0, z: PLATFORM.height + 2 }, angles: { pitch: 0, yaw: 90, roll: 0 }, velocity: { x: 0, y: 0, z: 0 } });
+    pawn.Teleport({ position: { x: 0, y: 0, z: standingHeight(Instance.GetGameTime()) + 2 }, angles: { pitch: 0, yaw: 90, roll: 0 }, velocity: { x: 0, y: 0, z: 0 } });
 }
 
 function applySettings() {
     Console.ServerCommand(`sv_infinite_ammo ${settings.noreload ? 1 : 2}`);
     Console.ServerCommand(`mp_damage_headshot_only ${settings.headshot ? 1 : 0}`);
+    setPlatform(settings.platform, Instance.GetGameTime());
     setBotCount(settings.bots);
 }
 
@@ -108,7 +110,7 @@ function think() {
     if (pawn && !pawn.IsAlive()) pawn.Reset();
     if (pawn?.IsAlive()) {
         const p = pawn.GetAbsOrigin();
-        if (!pawn.IsNoclipping() && (Math.hypot(p.x, p.y) > PLATFORM.radius + 20 || p.z < PLATFORM.height - 24)) placeOnPlatform(pawn);
+        if (!pawn.IsNoclipping() && (Math.hypot(p.x, p.y) > PLATFORM.radius + 20 || p.z < lowestHeight(now) - 24)) placeOnPlatform(pawn);
         if (pawn.WasInputJustPressed(CSInputs.USE) && !isResultsOpen(slot())) toggleMenu(!isMenuOpen(slot()));
     }
 

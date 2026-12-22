@@ -3,7 +3,8 @@
 
 export const COURT = 896;
 export const WALL = 1056;
-export const PLATFORM = { radius: 136, height: 48, clip: 116 };
+/** `lip` is how much of the platform stays above the floor when it is lowered, so its top never fights with the paving. */
+export const PLATFORM = { radius: 136, height: 48, clip: 116, lip: 0.5 };
 /** Bots that get this close to the centre have reached the player. */
 export const BREACH_RADIUS = 225;
 

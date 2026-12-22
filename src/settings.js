@@ -32,6 +32,10 @@ export const CHOICES = {
         { id: "front", label: "180°" },
         { id: "full", label: "360°" },
     ],
+    platform: [
+        { id: "raised", label: "Raised" },
+        { id: "flat", label: "Flat" },
+    ],
     covers: [
         { id: "off", label: "Off" },
         { id: "static", label: "Static" },
@@ -54,7 +58,7 @@ export const TOGGLES = ["armor", "headshot", "noreload"];
 export const BOTS = { min: 1, max: 10 };
 
 export const DEFAULTS = {
-    weapon: "ak47", movement: "mixed", speed: "normal", sector: "front", covers: "static", goal: "free", hud: "full",
+    weapon: "ak47", movement: "mixed", speed: "normal", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full",
     armor: true, headshot: false, noreload: false, bots: 6,
 };
 
@@ -80,4 +84,6 @@ export function applyButton(settings, buttonId) {
 
 /** Personal bests are only comparable between runs with the same difficulty. */
 export const bestKey = (s) =>
-    [s.goal, s.weapon, s.movement, s.speed, s.sector, s.covers, s.bots, s.armor ? "armor" : "bare", s.headshot ? "hs" : "any", s.noreload ? "noreload" : "reload"].join("/");
+    [s.goal, s.weapon, s.movement, s.speed, s.sector, s.covers, s.bots, s.armor ? "armor" : "bare", s.headshot ? "hs" : "any", s.noreload ? "noreload" : "reload",
+        // Only flat runs are marked, which keeps records set before this option existed.
+        ...(s.platform === "flat" ? ["flat"] : [])].join("/");

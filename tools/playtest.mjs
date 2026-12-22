@@ -66,7 +66,7 @@ while (Date.now() < end) {
     const target = s.bots.filter(([x, y]) => y > 0 && Math.hypot(x, y) < 1000).sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]))[0];
     if (target) {
         const [x, y, z] = target, d = Math.hypot(x, y);
-        send(`setang ${(Math.atan2(112 - (z + 44), d) * 180) / Math.PI} ${(Math.atan2(y, x) * 180) / Math.PI} 0`);
+        send(`setang ${(Math.atan2(s.eye.z - (z + 44), d) * 180) / Math.PI} ${(Math.atan2(y, x) * 180) / Math.PI} 0`);
         // The view has to settle on the target before firing: the server rewinds bots to what the client saw.
         await sleep(30);
         send("+attack");
