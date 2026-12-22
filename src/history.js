@@ -3,9 +3,9 @@ const KEPT_SETUPS = 40;
 const MIN_KILLS = 10;
 
 /** Adds a run to the list of its setup. Very short runs say nothing about progress and are left out. */
-export function addRun(history, key, { kills, kpm, headshots, accuracy, reaction }) {
+export function addRun(history, key, { kills, kpm, headshots, accuracy, reaction, misses }) {
     if (kills < MIN_KILLS) return false;
-    const runs = [...(history[key] ?? []), { kpm, headshots, accuracy, reaction }].slice(-KEPT_RUNS);
+    const runs = [...(history[key] ?? []), { kpm, headshots, accuracy, reaction, misses }].slice(-KEPT_RUNS);
     // Re-inserting keeps the most recently played setups at the end, so the oldest one is dropped.
     delete history[key];
     history[key] = runs;

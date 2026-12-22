@@ -72,7 +72,7 @@ async function compileMap(quality, theme) {
 const isRelease = process.argv.includes("--release");
 const [target = "all", quality = "fast", theme = "day"] = process.argv.slice(2).filter((a) => a !== "--release");
 if (!["all", "assets", "map"].includes(target) || !QUALITY[quality] || !THEMES[theme]) {
-    console.error("usage: build.mjs [all|assets|map] [none|fast|final] [day|sakura|night] [--release]");
+    console.error("usage: build.mjs [all|assets|map] [none|fast|final] [day|sakura|night|mono] [--release]");
     process.exit(2);
 }
 fs.mkdirSync(`${ROOT}/build`, { recursive: true });

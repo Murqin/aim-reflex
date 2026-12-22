@@ -19,5 +19,11 @@
 		<Image src="file://{images}/map_icons/screenshots/1080p/aim_reflex_night_1.png" />
 		<Image src="file://{images}/map_icons/screenshots/1080p/aim_reflex_night_2.png" />
 		<Image src="file://{images}/map_icons/map_icon_aim_reflex_night.svg" />
+		<Image src="file://{images}/map_icons/screenshots/1080p/aim_reflex_mono.png" />
+		<Image src="file://{images}/map_icons/screenshots/720p/aim_reflex_mono.png" />
+		<Image src="file://{images}/map_icons/screenshots/360p/aim_reflex_mono.png" />
+		<Image src="file://{images}/map_icons/screenshots/1080p/aim_reflex_mono_1.png" />
+		<Image src="file://{images}/map_icons/screenshots/1080p/aim_reflex_mono_2.png" />
+		<Image src="file://{images}/map_icons/map_icon_aim_reflex_mono.svg" />
 	</Panel>
 </root>

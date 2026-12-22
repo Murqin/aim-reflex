@@ -1,16 +1,20 @@
 import { Instance, Console, Entities, CSDamageTypes, CSGearSlot, CSHitGroup, CSInputs, CSPlayerPawn } from "cs_script/point_script";
 import { PLATFORM } from "./layout.js";
-import { sanitize, applyButton, bestKey, choice, knife, COSMETIC, ATMOSPHERES, PAGES } from "./settings.js";
-import { createStats, recordShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "./stats.js";
+import { sanitize, applyButton, bestKey, choice, knife, feedback, limits, goalTitle, COSMETIC, ATMOSPHERES, PAGES } from "./settings.js";
+import { createStats, recordShot, settleShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "./stats.js";
 import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from "./score.js";
 import { setBotCount, updateBots, redeployBots, onBotKilled, isVanishing, forgetBot, botPositions, liveTargets } from "./bots.js";
 import { updateSight, takeExposure, isSighted } from "./sight.js";
 import { addRun } from "./history.js";
+import { classifyMiss } from "./misses.js";
+import { STAGES, stageAt, stageTimeLeft } from "./warmup.js";
+import { paintScene } from "./scene.js";
+import { typeHex, isHex, hexFromChat } from "./tint.js";
 import { ADDON } from "./release.js";
 import { setPlatform, standingHeight, lowestHeight } from "./platform.js";
 import { updateEdge } from "./edge.js";
 import { setCovers, updateCovers } from "./covers.js";
-import { isLayout, forgetScreen, showMenu, showPage, showResults, isMenuOpen, isResultsOpen, drawSettings, drawStats, drawResults, drawHistory, showPoints, updatePoints } from "./ui.js";
+import { isLayout, forgetScreen, showMenu, showPage, showResults, isMenuOpen, isResultsOpen, drawSettings, drawStats, drawResults, drawHistory, showPoints, showBanner, updateNotes, drawKeys, drawStages, drawHex } from "./ui.js";
 
 const TEAM_PLAYER = 3;
 const SERVER_RULES = {
@@ -23,6 +27,10 @@ const SERVER_RULES = {
 let settings = sanitize(), bests = {}, history = {}, stats = createStats(), finished = false, lastThink = 0, nextDraw = 0;
 /** Copy of the player data while an automated run is in progress; nothing is written to disk meanwhile. */
 let sandboxed;
+/** Drill of the warm-up that is being played, and the points made in the ones before it. */
+let stage = 0, stageScores = [];
+/** Digits of a colour code that is still being entered in the menu. */
+let typedHex = "";
 /** The arena trains one person; anyone else who joins shares the platform but not the statistics. */
 let trainee;
 
@@ -96,14 +104,33 @@ function applySettings() {
 
 /** Files the run that is about to end. Timed runs only count when they were played to the end. */
 function closeRun() {
-    if (stats.closed || (settings.goal !== "free" && !finished)) return;
+    if (stats.closed || settings.goal === "zen" || (settings.goal !== "free" && !finished)) return;
     stats.closed = true;
+    settleShot(stats);
     // Free play has no fixed end, so time spent idle after the last kill is not held against the player.
     const summary = summarize(stats, settings.goal === "free" ? stats.lastKillAt : Instance.GetGameTime());
     if (addRun(history, bestKey(settings), summary)) save();
 }
 
+/** The settings as they are played: the warm-up picks the movement itself. */
+const played = () => (settings.goal === "warmup" ? { ...settings, movement: STAGES[stage].movement } : settings);
+
+function announceStage(now) {
+    if (settings.goal === "warmup") showBanner(slot(), `${stage + 1} / ${STAGES.length}   ${STAGES[stage].label}`, now);
+}
+
+const bankStage = () => stageScores.push(stats.score - stageScores.reduce((a, b) => a + b, 0));
+
+function advanceWarmup(elapsed, now) {
+    if (settings.goal !== "warmup" || stageAt(elapsed, settings.drill) === stage) return;
+    bankStage();
+    stage = stageAt(elapsed, settings.drill);
+    redeployBots(played(), now);
+    announceStage(now);
+}
+
 function moveArena() {
+    paintScene(settings);
     setPlatform(settings.platform, Instance.GetGameTime());
     setCovers(settings.covers);
 }
@@ -112,19 +139,23 @@ function startRun() {
     closeRun();
     stats = createStats();
     finished = false;
+    stage = 0;
+    stageScores = [];
     const pawn = traineePawn();
     if (pawn?.IsAlive()) {
         placeOnPlatform(pawn);
         equip();
     }
-    redeployBots(settings, Instance.GetGameTime());
-    if (trainee) showResults(slot(), false);
+    redeployBots(played(), Instance.GetGameTime());
+    if (!trainee) return;
+    showResults(slot(), false);
+    announceStage(Instance.GetGameTime());
 }
 
 function finishRun(now) {
     finished = true;
     closeRun();
-    const summary = summarize(stats, now), key = bestKey(settings), timed = settings.goal === "time";
+    const summary = summarize(stats, now), key = bestKey(settings), timed = limits(settings).seconds !== undefined;
     const score = timed ? summary.score : Number(summary.elapsed.toFixed(1));
     const previous = bests[key];
     const isRecord = previous === undefined || (timed ? score > previous : score < previous);
@@ -133,13 +164,16 @@ function finishRun(now) {
         save();
     }
     const show = (v) => (timed ? `${v} points` : `${v.toFixed(1)} s`);
-    drawResults(slot(), { title: timed ? "60 second sprint" : "100 kill race", summary, score: show(score), best: show(bests[key]), isRecord });
+    drawResults(slot(), { title: goalTitle(settings), summary, score: show(score), best: show(bests[key]), isRecord });
+    if (settings.goal === "warmup") bankStage();
+    drawStages(slot(), stageScores);
     showResults(slot(), true);
 }
 
 function clock(now) {
     const { elapsed } = summarize(stats, now);
-    return settings.goal === "time" ? choice(settings, "goal").seconds - elapsed : elapsed;
+    if (settings.goal === "warmup") return stageTimeLeft(elapsed, settings.drill);
+    return settings.goal === "time" ? settings.seconds - elapsed : elapsed;
 }
 
 function think() {
@@ -156,21 +190,25 @@ function think() {
     if (pawn?.IsAlive()) {
         const p = pawn.GetAbsOrigin();
         if (!pawn.IsNoclipping() && (Math.hypot(p.x, p.y) > PLATFORM.radius + 20 || p.z < lowestHeight(now) - 24)) placeOnPlatform(pawn);
-        updateEdge(p, standingHeight(now), pawn.IsNoclipping());
+        updateEdge(p, standingHeight(now), pawn.IsNoclipping() || feedback(settings).isCalm);
+        drawKeys(slot(), pawn);
         if (pawn.WasInputJustPressed(CSInputs.USE) && !isResultsOpen(slot())) toggleMenu(!isMenuOpen(slot()));
     }
 
     updateCovers(settings.covers, now, botPositions());
-    updatePoints(slot(), now);
+    updateNotes(slot(), now);
     if (!finished) {
-        updateBots(settings, now, dt, () => {
+        updateBots(played(), now, dt, (bot) => {
+            // Counts as the suicide of the bot, not as a kill of the player.
+            if (feedback(settings).isCalm) return bot.Kill();
             breakStreak(stats);
             stats.escapes++;
             showPoints(slot(), penalizeEscape(stats), "ESCAPED", now);
         });
         if (pawn?.IsAlive()) updateSight(pawn, liveTargets(), now);
-        const goal = choice(settings, "goal"), elapsed = stats.startedAt === undefined ? 0 : now - stats.startedAt;
+        const goal = limits(settings), elapsed = stats.startedAt === undefined ? 0 : now - stats.startedAt;
         if ((goal.seconds && elapsed >= goal.seconds) || (goal.kills && stats.kills >= goal.kills)) finishRun(now);
+        else advanceWarmup(elapsed, now);
         if (now >= nextDraw) {
             nextDraw = now + 0.1;
             drawStats(slot(), summarize(stats, now), clock(now));
@@ -178,10 +216,13 @@ function think() {
     }
 }
 
+/** The current run is not in the history yet, but its misses already say something. */
+const drawProgress = () => drawHistory(slot(), history[bestKey(settings)], stats.closed ? undefined : stats.misses);
+
 function toggleMenu(open) {
     if (open) {
         drawSettings(slot(), settings);
-        drawHistory(slot(), history[bestKey(settings)]);
+        drawProgress();
     }
     showMenu(slot(), open);
 }
@@ -193,9 +234,11 @@ function changeSettings(next) {
     const previous = settings;
     if (!isCosmetic(previous, next)) closeRun();
     settings = next;
+    typedHex = settings.tint;
     save();
     drawSettings(slot(), settings);
     if (previous.knife !== next.knife) swapKnife();
+    if (previous.tint !== next.tint) paintScene(settings);
     if (previous.atmosphere !== next.atmosphere) {
         closeRun();
         Console.ServerCommand(`map_workshop ${ADDON} ${choice(next, "atmosphere").map}`);
@@ -205,7 +248,13 @@ function changeSettings(next) {
     applySettings();
     if (previous.covers !== next.covers || previous.platform !== next.platform) moveArena();
     startRun();
-    drawHistory(slot(), history[bestKey(settings)]);
+    drawProgress();
+}
+
+function pressHexKey(key) {
+    typedHex = typeHex(typedHex || settings.tint, key);
+    if (isHex(typedHex)) changeSettings({ ...settings, tint: typedHex });
+    else drawHex(slot(), typedHex);
 }
 
 function start() {
@@ -264,6 +313,8 @@ Instance.OnModifyPlayerDamage(({ player, attacker }) => {
     if (!(attacker instanceof CSPlayerPawn) || isBotPawn(attacker)) return { abort: true };
 });
 
+const HIT_ZONES = new Map([[CSHitGroup.HEAD, "head"], ...[CSHitGroup.LEFTARM, CSHitGroup.RIGHTARM, CSHitGroup.LEFTLEG, CSHitGroup.RIGHTLEG].map((g) => [g, "limbs"])]);
+
 /** Remembered because the kill event itself does not say where the bullet landed. */
 let lastHitGroup = CSHitGroup.INVALID, lastReaction;
 Instance.OnPlayerDamage(({ player, attacker, damageTypes, hitGroup }) => {
@@ -271,10 +322,10 @@ Instance.OnPlayerDamage(({ player, attacker, damageTypes, hitGroup }) => {
     lastHitGroup = hitGroup;
     if (!(damageTypes & CSDamageTypes.BULLET)) return;
     if (!stats.shotLanded) refundShot(stats);
-    recordHit(stats);
+    recordHit(stats, HIT_ZONES.get(hitGroup));
     const now = Instance.GetGameTime(), since = takeExposure(player.GetOriginalPlayerController().GetPlayerSlot());
     if (since !== undefined) lastReaction = recordReaction(stats, since, now);
-    if (settings.hitsound === "on") Entities.FireInput({ name: hitGroup === CSHitGroup.HEAD ? "sound_head" : "sound_hit", input: "StartSound" });
+    if (feedback(settings).hitsound === "on") Entities.FireInput({ name: hitGroup === CSHitGroup.HEAD ? "sound_head" : "sound_hit", input: "StartSound" });
 });
 Instance.OnPlayerKill(({ player, attacker }) => {
     if (!isBotPawn(player)) return;
@@ -293,9 +344,20 @@ Instance.OnGunFire(({ weapon }) => {
     }
 });
 
+/** Runs before the damage of the same bullet is dealt, so a cause noted here is dropped again if the bullet turns out to hit. */
+Instance.OnBulletImpact(({ weapon, position }) => {
+    const pawn = traineePawn();
+    // A bullet that goes through something reports every surface; the first one is where it was aimed.
+    if (finished || !pawn || weapon.GetOwner() !== pawn || stats.shotLanded || stats.impactSeen) return;
+    stats.impactSeen = true;
+    const targets = [...liveTargets()].filter(([s]) => isSighted(s)).map(([, bot]) => ({ head: bot.GetEyePosition(), feet: bot.GetAbsOrigin(), velocity: bot.GetAbsVelocity() }));
+    stats.missCause = classifyMiss({ eye: pawn.GetEyePosition(), impact: position, targets, headOnly: settings.headshot });
+});
+
 Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
     if (player !== trainee || !isLayout(layout)) return;
     if (buttonId.startsWith("tab__")) return showPage(slot(), buttonId.slice(5));
+    if (buttonId.startsWith("hex__")) return pressHexKey(buttonId.slice(5));
     if (buttonId === "menu_close") return toggleMenu(false);
     if (buttonId === "menu_start" || buttonId === "results_again") {
         toggleMenu(false);
@@ -309,10 +371,17 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
     if (next) changeSettings(next);
 });
 
+/** The menu has no text field, so a colour code from elsewhere is entered through the chat. */
+Instance.OnPlayerChat(({ player, text }) => {
+    const tint = hexFromChat(text);
+    if (tint && player === trainee) changeSettings({ ...settings, tint });
+});
+
 // Development hooks: lets the automated in-game checks press menu buttons from the console.
 Console.RegisterCheatCommand("arena_click", (args) => {
     const next = applyButton(settings, args.trim());
     if (next) changeSettings(next);
+    else if (args.trim().startsWith("hex__")) pressHexKey(args.trim().slice(5));
     else if (args.trim().startsWith("tab__")) showPage(slot(), args.trim().slice(5));
     else if (args.trim() === "menu") toggleMenu(!isMenuOpen(slot()));
     else if (args.trim() === "start") { toggleMenu(false); startRun(); }

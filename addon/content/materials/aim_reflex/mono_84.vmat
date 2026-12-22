@@ -1,0 +1,15 @@
+Layer0
+{
+	shader "csgo_unlitgeneric.vfx"
+
+	F_UNLIT 1
+	TextureColor "[1.000000 1.000000 1.000000 0.000000]"
+	g_flModelTintAmount "1.000"
+	g_vColorTint "[0.840000 0.840000 0.840000 0.000000]"
+	g_bFogEnabled "0"
+
+	SystemAttributes
+	{
+		PhysicsSurfaceProperties "concrete"
+	}
+}

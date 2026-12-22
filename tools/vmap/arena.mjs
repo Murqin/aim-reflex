@@ -2,6 +2,7 @@ import { mesh, entity, mapDocument } from "./world.mjs";
 import { box, prism, mat } from "./shapes.mjs";
 import { COURT, WALL, PLATFORM, COVER, COVERS, COLUMN_X, COLUMN_Y, PLANTER, WARNING_LINE, EDGE_PANELS, rotate } from "../../src/layout.js";
 import * as japanese from "./japanese.mjs";
+import { monoSide, monoCourt, toneFaces, tone } from "./mono.mjs";
 import { BOTS, ATMOSPHERES } from "../../src/settings.js";
 
 const M = {
@@ -72,6 +73,17 @@ export const THEMES = {
         backdropDistance: 170,
         petals: false,
         isNight: true,
+    },
+    // One flat colour everywhere, set by the script. The light only reaches the bots and the hands of the player.
+    mono: {
+        materials: { plinth: tone(3), concrete: tone(2), inlay: tone(1), dark: tone(3), accent: tone(4) },
+        isMono: true,
+        // Linear, so the arena shows exactly the colour code that was entered.
+        post: "aim_reflex_mono",
+        sky: "materials/skybox/sky_de_overpass_01.vmat",
+        skyYaw: 112,
+        sun: { angles: [60, 62, 0], color: "255 250 244", brightness: "1.4" },
+        ambient: { color: "238 240 244", intensity: "1.6" },
     },
 };
 
@@ -264,7 +276,7 @@ function movingPlatform() {
                 const at = (d, s) => [nx * d - ny * d * Math.tan(Math.PI / 8) * s, ny * d + nx * d * Math.tan(Math.PI / 8) * s, h + 0.3], outer = PLATFORM.clip + 1, inner = outer - 2;
                 return [{ points: [at(outer, -1), at(outer, 1), at(inner, 1), at(inner, -1)], ...M.accent }];
             }),
-        ].map((faces) => mesh(faces)),
+        ].map((faces) => mesh(toneFaces(faces))),
     });
 }
 
@@ -274,7 +286,7 @@ function movingCovers() {
     return COVERS.map((cover) => {
         const place = (faces) => {
             const turned = turn(faces, cover.side);
-            return mesh(turned.map((f) => ({ ...f, points: f.points.map(([x, y, z]) => [x + cover.x, y + cover.y, z]) })));
+            return mesh(toneFaces(turned.map((f) => ({ ...f, points: f.points.map(([x, y, z]) => [x + cover.x, y + cover.y, z]) }))));
         };
         return entity("func_movelinear", {
             origin: [cover.x, cover.y, height / 2],
@@ -291,6 +303,22 @@ function movingCovers() {
             ],
         });
     });
+}
+
+/** Nothing in the mono map receives light, and without a lit surface the compiler skips the bake that also lights the bots. This floor lies hidden below the real one. */
+const bouncePlate = () => mesh(box([-WALL - 80, -WALL - 80, -40], [WALL + 80, WALL + 80, -30], { all: mat("ar_baggage/baggage_plaster_wall_smooth_01", 192), side: null, bottom: null }), { castShadows: false, physics: "none" });
+
+/** What is seen is one entity the script can repaint. What stops bots and bullets is invisible world geometry, which also keeps bullet holes away. */
+function monoShell() {
+    const parts = [...monoCourt(), ...[0, 1, 2, 3].flatMap((side) => monoSide(BAY_X, PORTAL).map((faces) => turn(faces, side)))];
+    return [
+        bouncePlate(),
+        ...parts.map((faces) => mesh(faces.map((f) => ({ points: f.points, ...mat("tools/toolsnodraw", 64) })), { castShadows: false })),
+        entity("func_brush", {
+            origin: [0, 0, 0], targetname: "mono_shell", Solidity: 1, StartDisabled: 0, rendermode: "kRenderNormal", renderamt: 255, rendercolor: "142 147 154", disableshadows: 1,
+            meshes: parts.map((faces) => mesh(toneFaces(faces), { castShadows: false, physics: "none" })),
+        }),
+    ];
 }
 
 /** Hidden until the script fades them in; see src/edge.js. */
@@ -320,7 +348,7 @@ function platformClip() {
     });
 }
 
-function lighting({ sky, skyYaw, sun, ambient }) {
+function lighting({ sky, skyYaw, sun, ambient, post = "aim_reflex" }) {
     return [
         entity("env_sky", { origin: [0, 0, 300], angles: [0, skyYaw, 0], targetname: "sky", StartDisabled: 0, skyname: sky, tint_color: "255 255 255", brightnessscale: "1.0" }),
         entity("light_environment", {
@@ -337,7 +365,7 @@ function lighting({ sky, skyYaw, sun, ambient }) {
             edge_fade_dists: "0 32 0", clientSideEntity: 1,
         }),
         entity("post_processing_volume", {
-            origin: [0, 0, 200], StartDisabled: 0, spawnflags: 4097, postprocessing: "postprocess/aim_reflex.vpost", master: 1,
+            origin: [0, 0, 200], StartDisabled: 0, spawnflags: 4097, postprocessing: `postprocess/${post}.vpost`, master: 1,
             minexposure: "1.0", maxexposure: "1.0", enableexposure: 1, fadetime: "1.0", exposurespeedup: 1, exposurespeeddown: 1,
             meshes: [mesh(box([-64, -64, 180], [64, 64, 220], mat("tools_postprocess_volume", 64)))],
         }),
@@ -444,18 +472,17 @@ function spawns() {
 export function buildArena(theme = "day") {
     const look = THEMES[theme];
     Object.assign(M, look.materials);
-    const parts = [...court(), ...[0, 1, 2, 3].flatMap((side) => [...facade(side, look), ...shell(look)].map((p) => ({ ...p, faces: turn(p.faces, side) })))];
+    const parts = look.isMono ? [] : [...court(), ...[0, 1, 2, 3].flatMap((side) => [...facade(side, look), ...shell(look)].map((p) => ({ ...p, faces: turn(p.faces, side) })))];
     return mapDocument([
         ...parts.map((p) => mesh(p.faces, p.options)),
+        ...(look.isMono ? monoShell() : []),
         // Spends the lightmap on the court instead of the fields around it.
         mesh(box([-WALL - 90, -WALL - 90, -24], [WALL + 90, WALL + 90, 470], mat("tools/toolslightmapres", 64)), { castShadows: false, physics: "none" }),
         ...platformClip(),
         movingPlatform(),
         ...edgePanels(),
         ...movingCovers(),
-        ...greenery(look),
-        ...porticoLights(),
-        ...portalLights(),
+        ...(look.isMono ? [] : [...greenery(look), ...porticoLights(), ...portalLights()]),
         ...(look.isNight ? [...festoons(), ...nightGlow()] : []),
         ...spawns(),
         ...lighting(look),

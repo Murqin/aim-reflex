@@ -16,7 +16,7 @@ function findPanels() {
 }
 
 /** Fades in the side of the invisible wall the player is walking into, so being stopped never feels like a bug. */
-export function updateEdge(position, height, isFlying) {
+export function updateEdge(position, height, isHidden) {
     findPanels();
     if (panels.length !== EDGE_PANELS.length) return;
     if (placedAt !== height) {
@@ -26,7 +26,7 @@ export function updateEdge(position, height, isFlying) {
     EDGE_PANELS.forEach(({ nx, ny }, i) => {
         const gap = PLATFORM.clip - HULL - (position.x * nx + position.y * ny);
         // Rounded so standing still sends nothing over the network.
-        const alpha = isFlying ? 0 : Math.round(Math.min(1, Math.max(0, 1 - gap / NOTICE)) * 16) * 15;
+        const alpha = isHidden ? 0 : Math.round(Math.min(1, Math.max(0, 1 - gap / NOTICE)) * 16) * 15;
         if (alpha === alphas[i]) return;
         alphas[i] = alpha;
         panels[i].SetColor({ ...EDGE_COLOR, a: alpha });

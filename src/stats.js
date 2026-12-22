@@ -1,23 +1,34 @@
+import { noMisses, countMiss } from "./misses.js";
+
 const STREAK_WINDOW = 3;
 /** Faster hits were aimed before the bot appeared, slower ones mean the player was busy elsewhere. */
 const REACTION_RANGE = [0.1, 2];
 
 /** Counters for one run. The clock starts with the first shot so reading the menu never costs time. */
 export function createStats() {
-    return { startedAt: undefined, shots: 0, hits: 0, kills: 0, headshots: 0, streak: 0, bestStreak: 0, lastKillAt: -Infinity, shotLanded: true, reactions: [], score: 0, shotCharge: 0, escapes: 0 };
+    return { startedAt: undefined, shots: 0, hits: 0, kills: 0, headshots: 0, streak: 0, bestStreak: 0, lastKillAt: -Infinity, shotLanded: true, impactSeen: true, reactions: [], score: 0, shotCharge: 0, escapes: 0, missCause: undefined, misses: noMisses(), zones: { head: 0, body: 0, limbs: 0 } };
 }
 
 export function recordShot(stats, now) {
+    settleShot(stats);
     stats.startedAt ??= now;
     stats.shots++;
     stats.shotLanded = false;
+    stats.impactSeen = false;
 }
 
-/** One bullet can hit several bots; it still counts as one accurate shot. */
-export function recordHit(stats) {
+/** Whether a bullet missed is only certain once the next one is fired or the run is over. */
+export function settleShot(stats) {
+    if (!stats.shotLanded && stats.missCause) countMiss(stats.misses, stats.missCause);
+    stats.missCause = undefined;
+}
+
+/** One bullet can hit several bots; it still counts as one accurate shot. `zone` is head, body or limbs. */
+export function recordHit(stats, zone = "body") {
     if (stats.shotLanded) return;
     stats.shotLanded = true;
     stats.hits++;
+    stats.zones[zone]++;
 }
 
 export function recordKill(stats, headshot, now) {
@@ -60,6 +71,8 @@ export function summarize(stats, now) {
         reaction: stats.reactions.length ? Math.round(median(stats.reactions) * 1000) : 0,
         streak: stats.streak,
         bestStreak: stats.bestStreak,
+        misses: stats.misses,
+        zones: { head: percent(stats.zones.head, stats.hits), body: percent(stats.zones.body, stats.hits), limbs: percent(stats.zones.limbs, stats.hits) },
     };
 }
 

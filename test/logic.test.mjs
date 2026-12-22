@@ -1,12 +1,16 @@
+import fs from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createStats, recordShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "../src/stats.js";
-import { DEFAULTS, CHOICES, KNIVES, TOGGLES, BOTS, sanitize, applyButton, bestKey } from "../src/settings.js";
+import { createStats, recordShot, settleShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "../src/stats.js";
+import { DEFAULTS, CHOICES, KNIVES, TOGGLES, TARGETS, BOTS, sanitize, applyButton, bestKey, feedback, limits, goalTitle, targetText, COSMETIC } from "../src/settings.js";
 import { BAYS, COVERS, COLUMNS, GATES, COURT, COVER, PLANTER, BREACH_RADIUS, WARNING_LINE } from "../src/layout.js";
 import { BEHAVIORS, createBehavior } from "../src/behaviors.js";
 import { layoutXml } from "../tools/ui.mjs";
 import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from "../src/score.js";
 import { addRun, chart, CHART_BARS, CHART_STEPS, averageRuns } from "../src/history.js";
+import { CAUSES, classifyMiss, explainMisses, addMisses } from "../src/misses.js";
+import { STAGES, stageAt, stageTimeLeft } from "../src/warmup.js";
+import { TINTS, HEX_KEYS, typeHex, showHex, hexFromChat, hexToColor } from "../src/tint.js";
 import { bundle } from "../tools/bundle.mjs";
 import { buildMeshData } from "../tools/vmap/mesh.mjs";
 import { box, prism, mat } from "../tools/vmap/shapes.mjs";
@@ -99,8 +103,8 @@ test("unknown or corrupt saved settings fall back to defaults", () => {
 test("every button in the menu is understood by the script", () => {
     const ids = [...layoutXml().matchAll(/<Button id="([^"]+)"/g)].map((m) => m[1]);
     assert.equal(new Set(ids).size, ids.length);
-    const options = ids.filter((id) => !/^(menu|results|tab)_/.test(id));
-    assert.equal(options.length, Object.values(CHOICES).flat().length + TOGGLES.length + (KNIVES.length > 1 ? KNIVES.length : 0) + 2);
+    const options = ids.filter((id) => !/^(menu|results|tab|hex)_/.test(id));
+    assert.equal(options.length, Object.values(CHOICES).flat().length + TOGGLES.length + (KNIVES.length > 1 ? KNIVES.length : 0) + TINTS.length + 2 + 4);
     for (const id of options) assert.ok(applyButton(DEFAULTS, id), id);
     assert.equal(applyButton(DEFAULTS, "set__weapon__nope"), undefined);
 });
@@ -207,4 +211,106 @@ test("bundle is one module with a single engine import", () => {
     assert.ok(!/from "\.\//.test(code));
     // Parsing as a module catches syntax errors and duplicate declarations before the game does.
     assert.doesNotThrow(() => new Function(code.replace(/^import .*$/m, "")));
+});
+
+test("a miss is explained by where the bullet passed the bot", () => {
+    const eye = { x: 0, y: 0, z: 112 };
+    // Looking north, so east (+x) is to the right.
+    const bot = (vx) => ({ head: { x: 0, y: 500, z: 64 }, feet: { x: 0, y: 500, z: 0 }, velocity: { x: vx, y: 0, z: 0 } });
+    /** The wall hit by a bullet that passes the bot at this offset and height. */
+    const through = (x, z, k = 2) => ({ x: x * k, y: 500 * k, z: eye.z + (z - eye.z) * k });
+    const cause = (impact, vx, headOnly = false) => classifyMiss({ eye, impact, targets: [bot(vx)], headOnly });
+    assert.equal(cause(through(-20, 50), 200), "behind");
+    assert.equal(cause(through(20, 50), 200), "ahead");
+    assert.equal(cause(through(20, 50), -200), "behind");
+    assert.equal(cause(through(20, 50), 0), "beside");
+    assert.equal(cause(through(3, 90), 200), "high");
+    assert.equal(cause(through(3, -20, 0.9), 200), "low");
+    assert.equal(cause(through(3, 40, 0.8), 200), "cover");
+    assert.equal(cause(through(3, 40), 200, true), "low");
+    assert.equal(cause(through(300, 50), 200), undefined);
+    assert.equal(cause({ x: 0, y: -500, z: 60 }, 200), undefined);
+    assert.equal(classifyMiss({ eye, impact: through(20, 50), targets: [], headOnly: false }), undefined);
+    const other = { head: { x: 60, y: 500, z: 64 }, feet: { x: 60, y: 500, z: 0 }, velocity: { x: 200, y: 0, z: 0 } };
+    assert.equal(classifyMiss({ eye, impact: through(45, 50), targets: [bot(200), other], headOnly: false }), "behind");
+});
+
+test("only bullets that hit nothing count as misses", () => {
+    const s = createStats();
+    recordShot(s, 1);
+    s.missCause = "behind";
+    recordHit(s, "head");
+    recordShot(s, 2);
+    s.missCause = "high";
+    recordShot(s, 3);
+    settleShot(s);
+    settleShot(s);
+    assert.deepEqual(s.misses, CAUSES.map((c) => (c.id === "high" ? 1 : 0)));
+    assert.deepEqual(summarize(s, 4).zones, { head: 100, body: 0, limbs: 0 });
+});
+
+test("miss advice names the biggest cause and tolerates runs saved without misses", () => {
+    const total = addMisses([undefined, [6, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0]]);
+    assert.deepEqual([explainMisses(total).shares.behind, explainMisses(total).tip], [60, CAUSES[0].tip]);
+    assert.notEqual(explainMisses(addMisses([])).tip, CAUSES[0].tip);
+});
+
+test("the warm-up plays every drill once and ignores the chosen movement", () => {
+    assert.ok(STAGES.every((s) => s.movement === "mixed" || BEHAVIORS[s.movement]));
+    assert.deepEqual([stageAt(0, 30), stageAt(119.9, 30), stageAt(120, 30)], [0, STAGES.length - 1, STAGES.length - 1]);
+    assert.equal(stageTimeLeft(120, 30), 0);
+    const warmup = { ...DEFAULTS, goal: "warmup" };
+    assert.equal(bestKey(warmup), bestKey({ ...warmup, movement: "rush" }));
+});
+
+test("zen silences everything but keeps the choices for the other goals", () => {
+    const zen = applyButton({ ...DEFAULTS, keys: "on" }, "set__goal__zen");
+    assert.deepEqual(feedback(zen), { hud: "off", points: "off", keys: "off", hitsound: "off", isCalm: true });
+    assert.equal(feedback(applyButton(zen, "set__goal__free")).keys, "on");
+    for (const key of COSMETIC) if (CHOICES[key]) assert.equal(bestKey({ ...DEFAULTS, [key]: CHOICES[key].at(-1).id }), bestKey(DEFAULTS));
+});
+
+test("time, kills and drill length are adjustable within their limits", () => {
+    const press = (s, ...ids) => ids.reduce((now, id) => applyButton(now, `target__${id}`), s);
+    const time = { ...DEFAULTS, goal: "time" }, kills = { ...DEFAULTS, goal: "kills" }, warmup = { ...DEFAULTS, goal: "warmup" };
+    assert.deepEqual(limits(press(time, "muchmore", "less")), { seconds: 69 });
+    assert.deepEqual(limits(press(kills, "muchless", "more")), { kills: 91 });
+    assert.deepEqual(limits(press(warmup, "less")), { seconds: 44 * STAGES.length });
+    assert.deepEqual(limits(press(DEFAULTS, "more")), {});
+    assert.equal(press(time, ...Array(60).fill("muchmore")).seconds, TARGETS.time.max);
+    assert.equal(sanitize({ seconds: 5000, kills: -3, drill: "x" }).seconds, TARGETS.time.max);
+    assert.equal(sanitize({ kills: -3 }).kills, TARGETS.kills.min);
+});
+
+test("records depend on the target of the goal, and those set before it was adjustable stay valid", () => {
+    const time = { ...DEFAULTS, goal: "time" };
+    assert.equal(bestKey(time), "time/ak47/mixed/normal/front/static/6/armor/any/reload");
+    assert.notEqual(bestKey(time), bestKey({ ...time, seconds: 90 }));
+    assert.equal(bestKey(time), bestKey({ ...time, kills: 50 }));
+});
+
+test("a hex code can be typed, corrected, pasted into the chat and survives saving", () => {
+    const type = (from, keys) => keys.reduce(typeHex, from);
+    assert.equal(type("8E939A", [..."5C80A8"]), "5C80A8");
+    assert.equal(showHex(type("8E939A", ["5", "C", "F", "back"])), "#5C____");
+    assert.equal(type("8E939A", ["back", "B"]), "8E939B");
+    assert.deepEqual(["#5c80a8", " #5C80A8 ", "decade", "#12345", "hi #5c80a8"].map(hexFromChat), ["5C80A8", "5C80A8", undefined, undefined, undefined]);
+    assert.deepEqual(hexToColor("5C80A8"), { r: 92, g: 128, b: 168 });
+    assert.equal(sanitize({ tint: "5C80A8" }).tint, "5C80A8");
+    assert.equal(sanitize({ tint: "grey" }).tint, DEFAULTS.tint);
+    for (const k of [...HEX_KEYS, "back"]) assert.ok(layoutXml().includes(`id="hex__${k}"`));
+});
+
+test("menu swatches show the colour they set", () => {
+    const css = fs.readFileSync(new URL("../addon/content/panorama/styles/custom_game/arena.css", import.meta.url), "utf8");
+    for (const t of TINTS) assert.ok(css.includes(`.Tint_${t.id} { background-color: #${t.hex.toLowerCase()}; }`), t.id);
+});
+
+test("times from one minute on are shown as minutes and seconds", () => {
+    const time = (seconds) => targetText({ ...DEFAULTS, goal: "time", seconds });
+    assert.deepEqual([45, 59, 60, 75, 90, 330, 600].map(time), ["45 s", "59 s", "1:00", "1:15", "1:30", "5:30", "10:00"]);
+    assert.equal(targetText({ ...DEFAULTS, goal: "warmup", drill: 65 }), "1:05");
+    assert.equal(targetText({ ...DEFAULTS, goal: "kills", kills: 90 }), "90");
+    assert.equal(targetText({ ...DEFAULTS, goal: "zen" }), "-");
+    assert.deepEqual([45, 90].map((seconds) => goalTitle({ ...DEFAULTS, goal: "time", seconds })), ["45 second sprint", "1:30 sprint"]);
 });

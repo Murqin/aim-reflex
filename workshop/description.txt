@@ -1,11 +1,12 @@
 [h1]Aim Reflex[/h1]
 Warm up your aim and your reactions in a finished arena instead of a grey test box. You stand in the middle, bots come out of the doors around you, and every shot counts.
 
-[h2]Three atmospheres[/h2]
+[h2]Four atmospheres[/h2]
 [list]
 [*][b]Day[/b]: a bright modern courtyard
 [*][b]Sakura[/b]: timber, tiled roofs, paper lanterns and drifting petals
 [*][b]Night[/b]: the courtyard under strings of warm lights
+[*][b]Mono[/b]: one flat color and nothing else, in any color you like: pick one, enter a hex code, or type #RRGGBB in chat
 [/list]
 Switch between them from the menu.
 
@@ -22,7 +23,10 @@ Switch between them from the menu.
 [list]
 [*]Score for speed, headshots and streaks. A bot that gets away costs you points
 [*]Reaction time, accuracy, headshots and kills per minute
-[*]Free play, 60 second sprint, or 100 kills against the clock
+[*]Free play, a timed sprint, or a race to a number of kills. You set the time and the number
+[*]Warm-up: four drills in a row with one score
+[*]Where your misses go: behind the bot, ahead of it, too high, too low, and what to do about it
+[*]Zen: no score, no clock, no sounds from the map
 [*]A chart of your last 12 runs with the same settings
 [/list]
 

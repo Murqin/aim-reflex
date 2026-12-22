@@ -260,7 +260,7 @@
 }
 
 .Pair .Section.Narrow {
-    width: 300px;
+    width: 212px;
 }
 
 .SectionTitle {
@@ -341,8 +341,12 @@
     font-weight: bold;
 }
 
+.Pair .Section.Target {
+    width: 326px;
+}
+
 .Step {
-    width: 64px;
+    width: 52px;
     height: 54px;
 }
 
@@ -351,21 +355,21 @@
 }
 
 .Counter {
-    width: 96px;
+    width: 92px;
     height: 54px;
 }
 
 .Counter Label {
     horizontal-align: center;
     vertical-align: center;
-    font-size: 32px;
+    font-size: 28px;
     font-weight: bold;
     color: #ffffff;
 }
 
 .Picture {
     width: fill-parent-flow(1);
-    height: 176px;
+    height: 140px;
     margin-right: 10px;
     border-radius: 8px;
     border: 3px solid #343841;
@@ -448,8 +452,8 @@
 
 .Averages {
     width: 100%;
-    margin: 8px 0px 34px 0px;
-    padding: 20px 0px 16px 0px;
+    margin: 0px 0px 20px 0px;
+    padding: 12px 0px 9px 0px;
     flow-children: right;
     border-radius: 8px;
     background-color: #1c1f25;
@@ -460,13 +464,13 @@
 }
 
 .Averages .StatValue {
-    font-size: 34px;
+    font-size: 28px;
 }
 
 .Chart {
     width: 100%;
-    height: 226px;
-    margin-top: 8px;
+    height: 218px;
+    margin-top: 2px;
     flow-children: right;
 }
 
@@ -533,7 +537,7 @@
 }
 
 .ChartText {
-    margin-top: 16px;
+    margin-top: 10px;
     font-size: 16px;
     color: #8d877c;
 }
@@ -651,4 +655,203 @@
 
 .Points.Loss .PointsText {
     color: #ff5a4f;
+}
+
+/* Miss analysis and warm-up */
+
+.MissTitle {
+    margin-top: 22px;
+}
+
+.Tip {
+    width: 100%;
+    margin-top: -8px;
+    font-size: 18px;
+    color: #ffc58f;
+}
+
+.Stages {
+    width: 100%;
+    flow-children: down;
+    visibility: collapse;
+}
+
+.HasStages .Stages {
+    visibility: visible;
+}
+
+.ResultCard .ResultStats {
+    margin-bottom: 20px;
+}
+
+.Banner {
+    horizontal-align: center;
+    vertical-align: top;
+    margin-top: 200px;
+    padding: 10px 26px 7px 26px;
+    border-radius: 6px;
+    background-color: #14161ab8;
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: 0.2s;
+}
+
+.Banner.Shown {
+    opacity: 1;
+}
+
+.Banner Label {
+    font-size: 34px;
+    font-weight: bold;
+    letter-spacing: 3px;
+    color: #ffffff;
+}
+
+/* Options without an effect right now stay usable, they only step back */
+
+.Section.Muted {
+    opacity: 0.4;
+}
+
+.Swatch {
+    width: fill-parent-flow(1);
+    height: 48px;
+    margin-right: 8px;
+    border-radius: 7px;
+    border: 3px solid #343841;
+}
+
+.Swatch:hover {
+    border: 3px solid #8b93a1;
+}
+
+.Swatch.Selected {
+    border: 3px solid #ff8a2b;
+}
+
+.SwatchLabel {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 17px;
+    font-weight: bold;
+    color: #15171c;
+}
+
+.Tint_dark .SwatchLabel {
+    color: #f3efe8;
+}
+
+/* Pressed keys */
+
+.Keys {
+    horizontal-align: center;
+    vertical-align: bottom;
+    margin-bottom: 150px;
+    flow-children: down;
+}
+
+.Keys.Off {
+    visibility: collapse;
+}
+
+.Keys.Covered,
+.HUD_SCOREBOARD_VISIBLE .Keys {
+    opacity: 0;
+}
+
+.KeyRow {
+    horizontal-align: center;
+    flow-children: right;
+}
+
+.Key {
+    width: 46px;
+    height: 38px;
+    margin: 2px;
+    border-radius: 5px;
+    background-color: #14161a90;
+    border: 1px solid #ffffff30;
+}
+
+.Key_duck,
+.Key_walk,
+.Key_jump,
+.Key_fire,
+.Key_aim {
+    width: 62px;
+    height: 30px;
+}
+
+.Key Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 18px;
+    font-weight: bold;
+    color: #d8d3ca;
+}
+
+.Key_duck Label,
+.Key_walk Label,
+.Key_jump Label,
+.Key_fire Label,
+.Key_aim Label {
+    font-size: 14px;
+}
+
+.Key.Down {
+    background-color: #ff8a2b;
+    border: 1px solid #ffb070;
+}
+
+.Key.Down Label {
+    color: #1a1108;
+}
+
+/* Same values as in src/tint.js */
+
+.Tint_white { background-color: #e2e4e6; }
+.Tint_grey { background-color: #8e939a; }
+.Tint_dark { background-color: #3a3d44; }
+.Tint_blue { background-color: #5c80a8; }
+.Tint_green { background-color: #689278; }
+.Tint_sand { background-color: #c6b28e; }
+
+.HexRow {
+    margin-top: 8px;
+}
+
+.HexCode {
+    width: 132px;
+    height: 44px;
+    margin-right: 8px;
+    border-radius: 7px;
+    background-color: #0f1115;
+}
+
+.HexCode Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 24px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    color: #ffffff;
+}
+
+.HexKey {
+    width: fill-parent-flow(1);
+    height: 44px;
+    margin-right: 4px;
+    border-radius: 6px;
+    background-color: #24272e;
+    border: 1px solid #343841;
+}
+
+.HexKey:hover {
+    background-color: #30353e;
+    border: 1px solid #596170;
+}
+
+#hex__back {
+    width: 58px;
+    margin-right: 8px;
 }

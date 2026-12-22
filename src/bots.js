@@ -1,7 +1,7 @@
 import { Instance, Console, CSPlayerPawn } from "cs_script/point_script";
 import { createBehavior } from "./behaviors.js";
 import { isRaised } from "./covers.js";
-import { choice } from "./settings.js";
+import { choice, feedback } from "./settings.js";
 
 const ACCELERATION = 2200;
 const RESPAWN_DELAY = 0.45;
@@ -74,9 +74,9 @@ export function liveTargets() {
 
 export const forgetBot = (slot) => brains.delete(slot);
 
-/** Drives every bot for one tick. `onBreach` runs when a bot reaches the platform. */
+/** Drives every bot for one tick. `onBreach` gets the pawn of a bot that reaches the platform; in zen it has to remove the bot itself. */
 export function updateBots(settings, now, dt, onBreach) {
-    const speed = choice(settings, "speed").value;
+    const speed = choice(settings, "speed").value, { isCalm } = feedback(settings);
     for (const controller of botControllers()) {
         const pawn = controller.GetPlayerPawn();
         if (!pawn || controller.GetTeamNumber() < 2) continue;
@@ -93,19 +93,19 @@ export function updateBots(settings, now, dt, onBreach) {
         if (brain.vanishAt !== undefined) {
             const left = (brain.vanishAt - now) / VANISH_TIME;
             if (left <= 0) deploy(controller, settings, now);
-            else paint(pawn, { ...WARNING_COLOR, a: Math.round(255 * left) });
+            else paint(pawn, { ...(isCalm ? PLAIN_COLOR : WARNING_COLOR), a: Math.round(255 * left) });
             continue;
         }
 
         const position = pawn.GetAbsOrigin();
         const goal = brain.behavior.step(position, now);
         if (goal.breached) {
-            onBreach();
-            brain.vanishAt = now + VANISH_TIME;
+            onBreach(pawn);
+            if (!isCalm) brain.vanishAt = now + VANISH_TIME;
             continue;
         }
         // Tinted rather than outlined: Glow() has no visible effect on player models.
-        if (goal.danger) paint(pawn, blend(PLAIN_COLOR, WARNING_COLOR, goal.danger));
+        if (goal.danger && !isCalm) paint(pawn, blend(PLAIN_COLOR, WARNING_COLOR, goal.danger));
 
         let wanted = { x: 0, y: 0 };
         if (!goal.stop) {

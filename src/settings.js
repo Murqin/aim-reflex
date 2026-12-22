@@ -1,4 +1,7 @@
 import { HAS_KNIFE_PICKER } from "./release.js";
+import { STAGES } from "./warmup.js";
+import { TINTS, isHex } from "./tint.js";
+import { formatTime } from "./stats.js";
 
 // Single definition of every option. The menu markup is generated from it and the script validates against it.
 
@@ -48,6 +51,7 @@ export const ATMOSPHERES = [
     { id: "day", label: "Day", map: "aim_reflex_modern" },
     { id: "sakura", label: "Sakura", map: "aim_reflex_sakura" },
     { id: "night", label: "Night", map: "aim_reflex_night" },
+    { id: "mono", label: "Mono", map: "aim_reflex_mono" },
 ];
 
 export const CHOICES = {
@@ -78,19 +82,36 @@ export const CHOICES = {
         { id: "dynamic", label: "Dynamic", note: "Rise and drop" },
     ],
     goal: [
-        { id: "free", label: "Free play", note: "No limit, no pressure" },
-        { id: "time", label: "60 seconds", note: "Highest score wins", seconds: 60 },
-        { id: "kills", label: "100 kills", note: "Against the clock", kills: 100 },
+        { id: "free", label: "Free play", note: "No limit" },
+        { id: "time", label: "Time", note: "Highest score wins" },
+        { id: "kills", label: "Kills", note: "Against the clock" },
+        { id: "warmup", label: "Warm-up", note: "Four drills in a row" },
+        { id: "zen", label: "Zen", note: "No score, no clock" },
     ],
     hud: [
         { id: "full", label: "Full", note: "Every statistic" },
         { id: "minimal", label: "Minimal", note: "Time, kills, accuracy" },
-        { id: "off", label: "Off", note: "Nothing but the game" },
+        { id: "off", label: "Off", note: "No statistics" },
+    ],
+    points: [
+        { id: "on", label: "On", note: "+150 under the crosshair" },
+        { id: "off", label: "Off", note: "Score only in the bar" },
+    ],
+    keys: [
+        { id: "on", label: "On", note: "WASD, jump, duck, mouse" },
+        { id: "off", label: "Off", note: "Hidden" },
     ],
     hitsound: [
-        { id: "on", label: "On", note: "Tick on hit, knock on headshot" },
+        { id: "on", label: "On", note: "Tick, knock on headshot" },
         { id: "off", label: "Off", note: "Game sounds only" },
     ],
+};
+
+/** What the player can adjust about a goal. `key` is the setting that holds the number; goals without a limit are not listed. */
+export const TARGETS = {
+    time: { key: "seconds", title: "TIME LIMIT", isTime: true, min: 10, max: 600, step: 1, leap: 10 },
+    kills: { key: "kills", title: "KILLS TO REACH", min: 10, max: 500, step: 1, leap: 10 },
+    warmup: { key: "drill", title: "TIME PER DRILL", isTime: true, min: 10, max: 300, step: 1, leap: 10 },
 };
 
 export const TOGGLES = ["armor", "headshot", "noreload"];
@@ -99,20 +120,36 @@ export const PAGES = ["training", "arena", "loadout", "progress", "display"];
 export const BOTS = { min: 1, max: 10 };
 
 export const DEFAULTS = {
-    atmosphere: "day", weapon: "ak47", knife: "own", movement: "mixed", speed: "normal", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full", hitsound: "on",
-    armor: true, headshot: false, noreload: false, bots: 6,
+    atmosphere: "day", weapon: "ak47", knife: "own", tint: "8E939A", movement: "mixed", speed: "normal", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full", hitsound: "on", points: "on", keys: "off",
+    armor: true, headshot: false, noreload: false, bots: 6, seconds: 60, kills: 100, drill: 45,
 };
 
 export const knife = (settings) => KNIVES.find((k) => k.id === settings.knife);
 export const choice = (settings, key) => CHOICES[key].find((o) => o.id === settings[key]);
+
+/** When a run ends: after `seconds`, after `kills`, or never. */
+export const limits = (s) => ({ time: { seconds: s.seconds }, kills: { kills: s.kills }, warmup: { seconds: s.drill * STAGES.length } })[s.goal] ?? {};
+/** The adjustable number as the menu shows it: 45 s, 1:15, or a plain count of kills. */
+export function targetText(s) {
+    const target = TARGETS[s.goal];
+    if (!target) return "-";
+    const value = s[target.key];
+    if (!target.isTime) return String(value);
+    return value < 60 ? `${value} s` : formatTime(value);
+}
+export const goalTitle = (s) => ({ time: `${s.seconds < 60 ? `${s.seconds} second` : formatTime(s.seconds)} sprint`, kills: `${s.kills} kill race` })[s.goal] ?? choice(s, "goal").label;
+
+const clamp = (value, { min, max }) => Math.min(max, Math.max(min, value));
 
 /** Saved data can predate the current option list, so every field is checked before use. */
 export function sanitize(raw) {
     const out = { ...DEFAULTS };
     for (const key of Object.keys(CHOICES)) if (CHOICES[key].some((o) => o.id === raw?.[key])) out[key] = raw[key];
     if (KNIVES.some((k) => k.id === raw?.knife)) out.knife = raw.knife;
+    if (isHex(raw?.tint)) out.tint = raw.tint;
     for (const key of TOGGLES) if (typeof raw?.[key] === "boolean") out[key] = raw[key];
-    if (Number.isInteger(raw?.bots)) out.bots = Math.min(BOTS.max, Math.max(BOTS.min, raw.bots));
+    if (Number.isInteger(raw?.bots)) out.bots = clamp(raw.bots, BOTS);
+    for (const target of Object.values(TARGETS)) if (Number.isInteger(raw?.[target.key])) out[target.key] = clamp(raw[target.key], target);
     return out;
 }
 
@@ -122,15 +159,25 @@ export function applyButton(settings, buttonId) {
     if (kind === "set" && CHOICES[key]?.some((o) => o.id === value)) return { ...settings, [key]: value };
     if (kind === "toggle" && TOGGLES.includes(key)) return { ...settings, [key]: !settings[key] };
     if (kind === "bots") return sanitize({ ...settings, bots: settings.bots + (key === "more" ? 1 : -1) });
+    if (kind === "target") {
+        const target = TARGETS[settings.goal], change = { less: -target?.step, more: target?.step, muchless: -target?.leap, muchmore: target?.leap }[key];
+        return target ? { ...settings, [target.key]: clamp(settings[target.key] + change, target) } : settings;
+    }
+    if (kind === "tint" && TINTS.some((t) => t.id === key)) return { ...settings, tint: TINTS.find((t) => t.id === key).hex };
     if (kind === "knife" && KNIVES.some((k) => k.id === key)) return { ...settings, knife: key };
     return undefined;
 }
 
 /** Options that only change how things look; switching them must not restart a run. */
-export const COSMETIC = ["atmosphere", "hud", "knife", "hitsound"];
+export const COSMETIC = ["atmosphere", "tint", "hud", "knife", "hitsound", "points", "keys"];
+
+/** What may be shown and heard right now. Zen silences everything without forgetting what was chosen for the other goals. */
+export const feedback = (s) => (s.goal === "zen" ? { hud: "off", points: "off", keys: "off", hitsound: "off", isCalm: true } : { hud: s.hud, points: s.points, keys: s.keys, hitsound: s.hitsound, isCalm: false });
 
 /** Personal bests are only comparable between runs with the same difficulty. */
-export const bestKey = (s) =>
-    [s.goal, s.weapon, s.movement, s.speed, s.sector, s.covers, s.bots, s.armor ? "armor" : "bare", s.headshot ? "hs" : "any", s.noreload ? "noreload" : "reload",
-        // Only flat runs are marked, which keeps records set before this option existed.
-        ...(s.platform === "flat" ? ["flat"] : [])].join("/");
+export const bestKey = (s) => {
+    const target = TARGETS[s.goal]?.key;
+    return [s.goal, s.weapon, s.goal === "warmup" ? "drills" : s.movement, s.speed, s.sector, s.covers, s.bots, s.armor ? "armor" : "bare", s.headshot ? "hs" : "any", s.noreload ? "noreload" : "reload",
+        // Only what differs from the first version of the map is added, which keeps the records set back then.
+        ...(s.platform === "flat" ? ["flat"] : []), ...(target && s[target] !== DEFAULTS[target] ? [`${target}${s[target]}`] : [])].join("/");
+};
