@@ -4,7 +4,7 @@ const REACTION_RANGE = [0.1, 2];
 
 /** Counters for one run. The clock starts with the first shot so reading the menu never costs time. */
 export function createStats() {
-    return { startedAt: undefined, shots: 0, hits: 0, kills: 0, headshots: 0, streak: 0, bestStreak: 0, lastKillAt: -Infinity, shotLanded: true, reactions: [] };
+    return { startedAt: undefined, shots: 0, hits: 0, kills: 0, headshots: 0, streak: 0, bestStreak: 0, lastKillAt: -Infinity, shotLanded: true, reactions: [], score: 0, shotCharge: 0, escapes: 0 };
 }
 
 export function recordShot(stats, now) {
@@ -32,7 +32,9 @@ export function recordKill(stats, headshot, now) {
 /** Time from a bot coming into view to the first hit on it. While another bot is being fought, the clock waits. */
 export function recordReaction(stats, visibleSince, now) {
     const time = now - Math.max(visibleSince, stats.lastKillAt);
-    if (time >= REACTION_RANGE[0] && time <= REACTION_RANGE[1]) stats.reactions.push(time);
+    if (time < REACTION_RANGE[0] || time > REACTION_RANGE[1]) return undefined;
+    stats.reactions.push(time);
+    return time;
 }
 
 function median(values) {
@@ -48,6 +50,8 @@ export function summarize(stats, now) {
     const percent = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
     return {
         elapsed,
+        score: stats.score,
+        escapes: stats.escapes,
         kills: stats.kills,
         // A minute-rate over the first few seconds is noise, so it is damped until 5 s have passed.
         kpm: elapsed ? Math.round((stats.kills / Math.max(elapsed, 5)) * 60) : 0,

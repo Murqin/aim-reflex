@@ -5,6 +5,7 @@ import { DEFAULTS, CHOICES, KNIVES, TOGGLES, BOTS, sanitize, applyButton, bestKe
 import { BAYS, COVERS, COLUMNS, GATES, COURT, COVER, PLANTER, BREACH_RADIUS, WARNING_LINE } from "../src/layout.js";
 import { BEHAVIORS, createBehavior } from "../src/behaviors.js";
 import { layoutXml } from "../tools/ui.mjs";
+import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from "../src/score.js";
 import { addRun, chart, describeRuns, CHART_BARS, CHART_STEPS } from "../src/history.js";
 import { bundle } from "../tools/bundle.mjs";
 import { buildMeshData } from "../tools/vmap/mesh.mjs";
@@ -42,6 +43,30 @@ test("reaction is the median and waits for the previous kill", () => {
     recordReaction(s, 13, 13.02);
     recordReaction(s, 14, 19);
     assert.equal(summarize(s, 19).reaction, 300);
+});
+
+test("points reward precision, speed and streaks", () => {
+    assert.equal(killPoints({ headshot: false, reaction: undefined, streak: 1 }), 100);
+    assert.equal(killPoints({ headshot: true, reaction: 0.2, streak: 1 }), 200);
+    assert.equal(killPoints({ headshot: false, reaction: 1.4, streak: 3 }), 120);
+    assert.equal(killPoints({ headshot: true, reaction: 0.25, streak: 40 }), 400);
+});
+
+test("escapes and misses cost points, landed shots do not, and the score never goes negative", () => {
+    const s = createStats();
+    assert.equal(penalizeEscape(s) + 0, 0);
+    chargeShot(s);
+    refundShot(s);
+    assert.equal(s.score, 0);
+    applyPoints(s, 200);
+    chargeShot(s);
+    assert.equal(s.score, 197);
+    refundShot(s);
+    assert.equal(s.score, 200);
+    assert.equal(penalizeEscape(s), -75);
+    applyPoints(s, -90);
+    assert.equal(penalizeEscape(s), -35);
+    assert.equal(s.score, 0);
 });
 
 test("run history keeps the latest runs per setup", () => {

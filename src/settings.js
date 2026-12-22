@@ -40,7 +40,14 @@ export const KNIVES = [
     { id: "ursus", label: "Ursus", definition: 519 },
 ];
 
+/** Each atmosphere is a map of its own because light and sky are baked into the file. */
+export const ATMOSPHERES = [
+    { id: "day", label: "Day", map: "aim_reflex_modern" },
+    { id: "sakura", label: "Sakura", map: "aim_reflex_sakura" },
+];
+
 export const CHOICES = {
+    atmosphere: ATMOSPHERES,
     weapon: WEAPONS,
     movement: [
         { id: "rush", label: "Rush" },
@@ -87,7 +94,7 @@ export const TOGGLES = ["armor", "headshot", "noreload"];
 export const BOTS = { min: 1, max: 10 };
 
 export const DEFAULTS = {
-    weapon: "ak47", knife: "own", movement: "mixed", speed: "normal", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full", hitsound: "on",
+    atmosphere: "day", weapon: "ak47", knife: "own", movement: "mixed", speed: "normal", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full", hitsound: "on",
     armor: true, headshot: false, noreload: false, bots: 6,
 };
 
@@ -118,7 +125,7 @@ export function applyButton(settings, buttonId) {
 }
 
 /** Options that only change how things look; switching them must not restart a run. */
-export const COSMETIC = ["hud", "knife", "hitsound"];
+export const COSMETIC = ["atmosphere", "hud", "knife", "hitsound"];
 
 /** Personal bests are only comparable between runs with the same difficulty. */
 export const bestKey = (s) =>

@@ -94,7 +94,7 @@
 }
 
 .ResultCard {
-    width: 720px;
+    width: 820px;
 }
 
 .Header,
@@ -145,8 +145,8 @@
 
 .Row {
     width: 100%;
-    height: 40px;
-    margin-bottom: 9px;
+    height: 38px;
+    margin-bottom: 6px;
     flow-children: right;
 }
 
@@ -165,7 +165,7 @@
 
 .Segment {
     width: fill-parent-flow(1);
-    height: 38px;
+    height: 36px;
     margin-right: 6px;
     border-radius: 5px;
     background-color: #262a31;
@@ -401,4 +401,45 @@
     margin-top: 8px;
     font-size: 16px;
     color: #b9b2a6;
+}
+
+/* Score */
+
+.Stat_score {
+    width: 108px;
+}
+
+.Stat_score .StatValue {
+    color: #ff8a2b;
+}
+
+.Points {
+    horizontal-align: center;
+    vertical-align: center;
+    margin-top: 150px;
+    opacity: 0;
+    transform: translateY( 14px );
+    transition-property: opacity, transform;
+    transition-duration: 0.12s;
+}
+
+.Points.Shown {
+    opacity: 1;
+    transform: translateY( 0px );
+}
+
+.Points.Off {
+    visibility: collapse;
+}
+
+.PointsText {
+    font-size: 24px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    color: #ffc58f;
+    text-shadow: 0px 1px 3px 2.0 #000000c0;
+}
+
+.Points.Loss .PointsText {
+    color: #ff5a4f;
 }

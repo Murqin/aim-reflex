@@ -1,0 +1,17 @@
+Layer0
+{
+	shader "csgo_complex.vfx"
+
+	TextureColor "[0.560000 0.075000 0.035000 0.000000]"
+	TextureNormal "materials/default/default_normal.tga"
+	TextureRoughness "[0.48 0.48 0.48 0.000000]"
+	TextureAmbientOcclusion "materials/default/default_ao.tga"
+	g_flMetalness "0.000"
+	g_vColorTint "[1.000000 1.000000 1.000000 0.000000]"
+	g_bFogEnabled "1"
+
+	SystemAttributes
+	{
+		PhysicsSurfaceProperties "wood"
+	}
+}

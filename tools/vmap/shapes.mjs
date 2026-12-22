@@ -18,7 +18,7 @@ export function box([x0, y0, z0], [x1, y1, z1], mats) {
         east: [p(x1, y0, z0), p(x1, y1, z0), p(x1, y1, z1), p(x1, y0, z1)],
     };
     return Object.entries(sides)
-        .filter(([side]) => mats[side] !== null)
+        .filter(([side]) => (mats[side] === undefined && side !== "top" && side !== "bottom" ? mats.side : mats[side]) !== null)
         .map(([side, points]) => ({ points, ...pick(mats, side) }));
 }
 

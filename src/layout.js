@@ -5,6 +5,8 @@ export const COURT = 896;
 export const WALL = 1056;
 /** `lip` is how much of the platform stays above the floor when it is lowered, so its top never fights with the paving. */
 export const PLATFORM = { radius: 136, height: 48, clip: 116, lip: 0.5 };
+/** Glowing panels that reveal the invisible wall around the platform, one per side, with their outward normal. */
+export const EDGE_PANELS = Array.from({ length: 8 }, (_, i) => ({ name: `edge_${i}`, nx: Math.cos((i / 8) * 2 * Math.PI), ny: Math.sin((i / 8) * 2 * Math.PI) }));
 /** Bots that get this close to the centre have reached the player. */
 export const BREACH_RADIUS = 225;
 /** Half-width of the square drawn on the floor. A rushing bot that crosses it turns orange: the last chance to shoot it. */

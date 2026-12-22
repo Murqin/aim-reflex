@@ -1,13 +1,15 @@
 import { Instance, Console, Entities, CSDamageTypes, CSGearSlot, CSHitGroup, CSInputs, CSPlayerPawn } from "cs_script/point_script";
 import { PLATFORM } from "./layout.js";
-import { sanitize, applyButton, bestKey, choice, knife, COSMETIC } from "./settings.js";
+import { sanitize, applyButton, bestKey, choice, knife, COSMETIC, ATMOSPHERES } from "./settings.js";
 import { createStats, recordShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "./stats.js";
+import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from "./score.js";
 import { setBotCount, updateBots, redeployBots, onBotKilled, isVanishing, forgetBot, botPositions, liveTargets } from "./bots.js";
-import { updateSight, takeExposure } from "./sight.js";
+import { updateSight, takeExposure, isSighted } from "./sight.js";
 import { addRun } from "./history.js";
 import { setPlatform, standingHeight, lowestHeight } from "./platform.js";
+import { updateEdge } from "./edge.js";
 import { setCovers, updateCovers } from "./covers.js";
-import { isLayout, forgetScreen, showMenu, showResults, isMenuOpen, isResultsOpen, drawSettings, drawStats, drawResults, drawHistory } from "./ui.js";
+import { isLayout, forgetScreen, showMenu, showResults, isMenuOpen, isResultsOpen, drawSettings, drawStats, drawResults, drawHistory, showPoints, updatePoints } from "./ui.js";
 
 const TEAM_PLAYER = 3;
 const SERVER_RULES = {
@@ -23,6 +25,9 @@ let sandboxed;
 /** The arena trains one person; anyone else who joins shares the platform but not the statistics. */
 let trainee;
 
+/** Folder name of the addon; once published it is the Workshop item number instead. */
+const ADDON = "aim_reflex_modern";
+
 function load() {
     try {
         const saved = JSON.parse(Instance.GetSaveData() || "{}");
@@ -32,6 +37,9 @@ function load() {
     } catch (e) {
         Console.Log(`[arena] ignoring unreadable save data: ${e}`);
     }
+    // The loaded map decides, however it was started.
+    const current = ATMOSPHERES.find((a) => Instance.GetMapName().endsWith(a.map));
+    if (current) settings.atmosphere = current.id;
 }
 const save = () => sandboxed || Instance.SetSaveData(JSON.stringify({ settings, bests, history }));
 
@@ -118,14 +126,14 @@ function finishRun(now) {
     finished = true;
     closeRun();
     const summary = summarize(stats, now), key = bestKey(settings), timed = settings.goal === "time";
-    const score = timed ? summary.kills : Number(summary.elapsed.toFixed(1));
+    const score = timed ? summary.score : Number(summary.elapsed.toFixed(1));
     const previous = bests[key];
     const isRecord = previous === undefined || (timed ? score > previous : score < previous);
     if (isRecord) {
         bests[key] = score;
         save();
     }
-    const show = (v) => (timed ? `${v} kills` : `${v.toFixed(1)} s`);
+    const show = (v) => (timed ? `${v} points` : `${v.toFixed(1)} s`);
     drawResults(slot(), { title: timed ? "60 second sprint" : "100 kill race", summary, score: show(score), best: show(bests[key]), isRecord });
     showResults(slot(), true);
 }
@@ -149,12 +157,18 @@ function think() {
     if (pawn?.IsAlive()) {
         const p = pawn.GetAbsOrigin();
         if (!pawn.IsNoclipping() && (Math.hypot(p.x, p.y) > PLATFORM.radius + 20 || p.z < lowestHeight(now) - 24)) placeOnPlatform(pawn);
+        updateEdge(p, standingHeight(now));
         if (pawn.WasInputJustPressed(CSInputs.USE) && !isResultsOpen(slot())) toggleMenu(!isMenuOpen(slot()));
     }
 
     updateCovers(settings.covers, now, botPositions());
+    updatePoints(slot(), now);
     if (!finished) {
-        updateBots(settings, now, dt, () => breakStreak(stats));
+        updateBots(settings, now, dt, () => {
+            breakStreak(stats);
+            stats.escapes++;
+            showPoints(slot(), penalizeEscape(stats), "ESCAPED", now);
+        });
         if (pawn?.IsAlive()) updateSight(pawn, liveTargets(), now);
         const goal = choice(settings, "goal"), elapsed = stats.startedAt === undefined ? 0 : now - stats.startedAt;
         if ((goal.seconds && elapsed >= goal.seconds) || (goal.kills && stats.kills >= goal.kills)) finishRun(now);
@@ -183,6 +197,11 @@ function changeSettings(next) {
     save();
     drawSettings(slot(), settings);
     if (previous.knife !== next.knife) swapKnife();
+    if (previous.atmosphere !== next.atmosphere) {
+        closeRun();
+        Console.ServerCommand(`map_workshop ${ADDON} ${choice(next, "atmosphere").map}`);
+        return;
+    }
     if (isCosmetic(previous, next)) return;
     applySettings();
     if (previous.covers !== next.covers || previous.platform !== next.platform) moveArena();
@@ -246,24 +265,32 @@ Instance.OnModifyPlayerDamage(({ player, attacker }) => {
 });
 
 /** Remembered because the kill event itself does not say where the bullet landed. */
-let lastHitGroup = CSHitGroup.INVALID;
+let lastHitGroup = CSHitGroup.INVALID, lastReaction;
 Instance.OnPlayerDamage(({ player, attacker, damageTypes, hitGroup }) => {
     if (finished || attacker !== traineePawn() || !isBotPawn(player)) return;
     lastHitGroup = hitGroup;
     if (!(damageTypes & CSDamageTypes.BULLET)) return;
+    if (!stats.shotLanded) refundShot(stats);
     recordHit(stats);
     const now = Instance.GetGameTime(), since = takeExposure(player.GetOriginalPlayerController().GetPlayerSlot());
-    if (since !== undefined) recordReaction(stats, since, now);
+    if (since !== undefined) lastReaction = recordReaction(stats, since, now);
     if (settings.hitsound === "on") Entities.FireInput({ name: hitGroup === CSHitGroup.HEAD ? "sound_head" : "sound_hit", input: "StartSound" });
 });
 Instance.OnPlayerKill(({ player, attacker }) => {
     if (!isBotPawn(player)) return;
     const now = Instance.GetGameTime();
     onBotKilled(player.GetOriginalPlayerController(), now);
-    if (!finished && attacker === traineePawn()) recordKill(stats, lastHitGroup === CSHitGroup.HEAD, now);
+    if (finished || attacker !== traineePawn()) return;
+    const headshot = lastHitGroup === CSHitGroup.HEAD;
+    recordKill(stats, headshot, now);
+    showPoints(slot(), applyPoints(stats, killPoints({ headshot, reaction: lastReaction, streak: stats.streak })), headshot ? "HEADSHOT" : "KILL", now);
+    lastReaction = undefined;
 });
 Instance.OnGunFire(({ weapon }) => {
-    if (!finished && trainee && weapon.GetOwner() === traineePawn()) recordShot(stats, Instance.GetGameTime());
+    if (!finished && trainee && weapon.GetOwner() === traineePawn()) {
+        recordShot(stats, Instance.GetGameTime());
+        chargeShot(stats);
+    }
 });
 
 Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
@@ -303,5 +330,5 @@ Console.RegisterCheatCommand("arena_sandbox", (args) => {
 });
 Console.RegisterCheatCommand("arena_status", () => {
     const now = Instance.GetGameTime();
-    Console.Log(`[arena] ${JSON.stringify({ settings, stats: summarize(stats, now), clock: formatTime(clock(now)), finished, view: traineePawn()?.GetEyeAngles(), eye: traineePawn()?.GetEyePosition(), bots: botPositions().map((p) => [Math.round(p.x), Math.round(p.y), Math.round(p.z)]) })}`);
+    Console.Log(`[arena] ${JSON.stringify({ settings, stats: summarize(stats, now), clock: formatTime(clock(now)), finished, sighted: [...liveTargets()].filter(([s]) => isSighted(s)).map(([s, p]) => [s, ...Object.values(p.GetEyePosition()).map((v) => Math.round(v * 10) / 10)]), view: traineePawn()?.GetEyeAngles(), eye: traineePawn()?.GetEyePosition(), bots: botPositions().map((p) => [Math.round(p.x), Math.round(p.y), Math.round(p.z)]) })}`);
 });

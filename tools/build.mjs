@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { serialize } from "./vmap/dmx.mjs";
 import { bundle } from "./bundle.mjs";
 import { layoutXml } from "./ui.mjs";
-import { buildArena } from "./vmap/arena.mjs";
+import { buildArena, mapName, THEMES } from "./vmap/arena.mjs";
 
 const ADDON = "aim_reflex_modern";
 const CS2 = process.env.CS2_PATH ?? "C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive";
@@ -56,10 +56,10 @@ async function compileAssets() {
     await run("assets", "resourcecompiler.exe", ["-nop4", "-game", `${CS2}/game/csgo`, "-filelist", path.normalize(`${ROOT}/build/assets.txt`)]);
 }
 
-async function compileMap(quality) {
-    const text = `${ROOT}/build/${ADDON}.kv2.vmap`, vmap = `${CONTENT}/maps/${ADDON}.vmap`;
+async function compileMap(quality, theme) {
+    const name = mapName(theme), text = `${ROOT}/build/${name}.kv2.vmap`, vmap = `${CONTENT}/maps/${name}.vmap`;
     fs.mkdirSync(path.dirname(vmap), { recursive: true });
-    fs.writeFileSync(text, serialize("vmap", 40, buildArena()));
+    fs.writeFileSync(text, serialize("vmap", 40, buildArena(theme)));
     await run("dmxconvert", "dmxconvert.exe", ["-i", text, "-o", vmap, "-oe", "binary"]);
     await run("map", "resourcecompiler.exe", [
         "-threads", "14", "-fshallow", "-maxtextureres", "256", "-dxlevel", "110", "-quiet", "-unbufferedio", "-noassert",
@@ -68,11 +68,11 @@ async function compileMap(quality) {
     ]);
 }
 
-const [target = "all", quality = "fast"] = process.argv.slice(2);
-if (!["all", "assets", "map"].includes(target) || !QUALITY[quality]) {
-    console.error("usage: build.mjs [all|assets|map] [none|fast|final]");
+const [target = "all", quality = "fast", theme = "day"] = process.argv.slice(2);
+if (!["all", "assets", "map"].includes(target) || !QUALITY[quality] || !THEMES[theme]) {
+    console.error("usage: build.mjs [all|assets|map] [none|fast|final] [day|sakura]");
     process.exit(2);
 }
 fs.mkdirSync(`${ROOT}/build`, { recursive: true });
 sync();
-await Promise.all([target !== "map" && compileAssets(), target !== "assets" && compileMap(quality)]);
+await Promise.all([target !== "map" && compileAssets(), target !== "assets" && compileMap(quality, theme)]);

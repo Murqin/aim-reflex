@@ -1,7 +1,7 @@
 import { CHOICES, TOGGLES } from "../src/settings.js";
 import { CHART_BARS } from "../src/history.js";
 
-const TITLES = { weapon: "Weapon", movement: "Movement", speed: "Speed", sector: "Sector", platform: "Platform", covers: "Covers", goal: "Goal", hud: "HUD", hitsound: "Hit sound" };
+const TITLES = { atmosphere: "Atmosphere", weapon: "Weapon", movement: "Movement", speed: "Speed", sector: "Sector", platform: "Platform", covers: "Covers", goal: "Goal", hud: "HUD", hitsound: "Hit sound" };
 const TOGGLE_LABELS = { armor: "Armor + helmet", headshot: "Headshot only", noreload: "No reload" };
 
 const button = (id, label, cls) => `<Button id="${id}" class="${cls}"><Label class="ButtonText" text="${label}" /></Button>`;
@@ -23,8 +23,10 @@ export function layoutXml() {
 	</styles>
 	<Panel class="Root" hittest="false">
 		<Panel id="stats" class="Stats" hittest="false">
-			${stat("clock", "TIME")}${stat("kills", "KILLS")}${stat("kpm", "KPM")}${stat("headshots", "HS", "%")}${stat("accuracy", "ACC", "%")}${stat("reaction", "REACT MS")}${stat("streak", "STREAK")}
+			${stat("score", "SCORE")}${stat("clock", "TIME")}${stat("kills", "KILLS")}${stat("kpm", "KPM")}${stat("headshots", "HS", "%")}${stat("accuracy", "ACC", "%")}${stat("reaction", "REACT MS")}${stat("streak", "STREAK")}
 		</Panel>
+
+		<Panel id="points" class="Points" hittest="false"><Label class="PointsText" text="{s:points}" /></Panel>
 
 		<Panel id="menu" class="Overlay" hittest="false">
 			<Panel class="Card MenuCard">
@@ -52,7 +54,7 @@ export function layoutXml() {
 				<Label class="Score" text="{s:score}" />
 				<Panel class="BestLine"><Label class="RecordTag" text="NEW BEST" /><Label class="BestText" text="Best {s:best}" /></Panel>
 				<Panel class="ResultStats">
-					${stat("time", "TIME")}${stat("kills", "KILLS")}${stat("kpm", "KPM")}${stat("headshots", "HS", "%")}${stat("accuracy", "ACC", "%")}${stat("reaction", "REACT MS")}${stat("beststreak", "BEST STREAK")}
+					${stat("time", "TIME")}${stat("kills", "KILLS")}${stat("kpm", "KPM")}${stat("headshots", "HS", "%")}${stat("accuracy", "ACC", "%")}${stat("reaction", "REACT MS")}${stat("beststreak", "BEST STREAK")}${stat("escapes", "ESCAPED")}
 				</Panel>
 				<Panel class="Footer">${button("results_menu", "SETTINGS", "Ghost")}${button("results_again", "PLAY AGAIN", "Primary")}</Panel>
 			</Panel>

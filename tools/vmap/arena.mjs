@@ -1,7 +1,8 @@
 import { mesh, entity, mapDocument } from "./world.mjs";
 import { box, prism, mat } from "./shapes.mjs";
-import { COURT, WALL, PLATFORM, COVER, COVERS, COLUMN_X, COLUMN_Y, PLANTER, WARNING_LINE, rotate } from "../../src/layout.js";
-import { BOTS } from "../../src/settings.js";
+import { COURT, WALL, PLATFORM, COVER, COVERS, COLUMN_X, COLUMN_Y, PLANTER, WARNING_LINE, EDGE_PANELS, rotate } from "../../src/layout.js";
+import * as japanese from "./japanese.mjs";
+import { BOTS, ATMOSPHERES } from "../../src/settings.js";
 
 const M = {
     paving: mat("stone/ground/stone_ground_clean_01", 192),
@@ -9,6 +10,7 @@ const M = {
     inlay: mat("de_overpass/tile/tile_floor_2a", 96),
     plaster: mat("ar_baggage/baggage_plaster_wall_smooth_01", 192),
     stucco: mat("cs_italy/hpe_plaster_tan_wall", 192),
+    beam: mat("de_overpass/concrete/concrete_16", 160),
     concrete: mat("de_overpass/concrete/concrete_16", 160),
     plinth: mat("de_overpass/concrete/concrete_12", 128),
     wood: mat("de_inferno/wood/inferno_wood_floor_01", 128),
@@ -24,6 +26,41 @@ const M = {
     accent: mat("aim_reflex/light_accent", 64),
     clip: mat("tools/toolsplayerclip", 64),
 };
+
+/** An atmosphere swaps materials, light and planting. Geometry stays the same, so bots and records behave alike everywhere. */
+export const THEMES = {
+    day: {
+        materials: {},
+        sky: "materials/skybox/sky_de_overpass_01.vmat",
+        // Turned so the painted sun sits where light_environment shines from.
+        skyYaw: 112,
+        sun: { angles: [46, 62, 0], color: "255 232 200", brightness: "2.5" },
+        ambient: { color: "226 232 244", intensity: "1.2" },
+        trees: ["olive_tree_01", "olive_tree_02", "olive_tree_03", "olive_tree_01b"].map((t) => ({ model: `props/de_dust/hr_dust/foliage/${t}` })),
+        backdrop: ["a", "b", "c"].map((t) => ({ model: `foliage/trees/cypress_02/cypress02_large_${t}`, scale: 1.65 })),
+        backdropDistance: 170,
+        petals: false,
+    },
+    sakura: {
+        materials: {
+            stucco: mat("ar_baggage/baggage_plaster_wall_smooth_01", 192),
+            bronze: mat("aim_reflex/wood_dark", 64),
+            dark: mat("aim_reflex/wood_dark", 64),
+            beam: mat("aim_reflex/wood_dark", 64),
+        },
+        isJapanese: true,
+        sky: "materials/skybox/cs_italy_s2_skybox_2.vmat",
+        skyYaw: 0,
+        sun: { angles: [34, 62, 0], color: "255 214 188", brightness: "2.1" },
+        ambient: { color: "240 222 236", intensity: "1.25" },
+        trees: ["01", "02", "03", "01"].map((t) => ({ model: `aim_reflex/sakura_${t}`, scale: 1.05 })),
+        backdrop: ["tall_01", "tall_02"].map((t) => ({ model: `aim_reflex/sakura_${t}`, scale: 2.2 })),
+        backdropDistance: 460,
+        petals: true,
+    },
+};
+
+export const mapName = (theme) => ATMOSPHERES.find((a) => a.id === theme).map;
 
 const WINDOW_X = [-768, -512, -256, 0, 256, 512, 768];
 const BAY_X = [-512, -256, 0, 256, 512];
@@ -72,19 +109,20 @@ function windowBay(add, x, variant) {
 }
 
 /** One side of the courtyard. Spans run from -outer to +inner so four rotated copies tile the corners without overlap. */
-function facade(side) {
+function facade(side, isJapanese) {
     const parts = [];
     const add = (faces, options) => parts.push({ faces, options });
 
     // Portico
-    for (const x of COLUMN_X) {
+    if (isJapanese) japanese.posts(add);
+    else for (const x of COLUMN_X) {
         const y = COLUMN_Y;
         add(box([x - 20, y - 20, 14], [x + 20, y + 20, 188], { all: M.concrete, top: null, bottom: null }));
         add(box([x - 27, y - 27, 0], [x + 27, y + 27, 14], { all: M.dark, bottom: null }));
         add(box([x - 25, y - 25, 188], [x + 25, y + 25, 200], { all: M.bronze, top: null }));
     }
     add(box([COURT, COURT, 0], [COURT + 48, COURT + 48, 232], { all: M.concrete, top: null, bottom: null }));
-    add(box([-COURT, COURT, 200], [COURT, COURT + 48, 232], { all: M.concrete, top: null }));
+    add(box([-COURT, COURT, 200], [COURT, COURT + 48, 232], { all: M.beam, top: null }));
     add(box([-COURT, COURT + 48, 201], [COURT, COURT + 50, 206], { all: M.warm, north: null }));
     add(box([-WALL, COURT + 48, 208], [COURT + 48, WALL, 232], { all: M.wood, top: null, side: null }));
     add(box([-WALL, COURT + 48, -16], [COURT + 48, WALL, 0], { all: M.loggiaFloor, side: null, bottom: null }));
@@ -107,7 +145,8 @@ function facade(side) {
         add(box([x - h - 8, WALL + 24, 0], [x - h, WALL + d, t], { all: M.dark, top: null, bottom: null, west: null, north: null }));
         add(box([x + h, WALL + 24, 0], [x + h + 8, WALL + d, t], { all: M.dark, top: null, bottom: null, east: null, north: null }));
         add(box([x - h, WALL + d, 0], [x + h, WALL + d + 8, t], { all: M.plaster, top: null, bottom: null, north: null, east: null, west: null }));
-        for (let s = x - h + 3; s < x + h - 4; s += 8) add(box([s, WALL + d - 2, 0], [s + 4, WALL + d, t - 8], { all: M.timber, north: null, bottom: null }));
+        if (isJapanese) japanese.passage(add, x, PORTAL);
+        else for (let s = x - h + 3; s < x + h - 4; s += 8) add(box([s, WALL + d - 2, 0], [s + 4, WALL + d, t - 8], { all: M.timber, north: null, bottom: null }));
         add(box([x - h, WALL + d - 3, t - 8], [x + h, WALL + d, t - 5], { all: M.warm, north: null, east: null, west: null }));
         add(box([x - h, WALL + 24, t], [x + h, WALL + d, t + 8], { all: M.dark, top: null, side: null }));
         for (const s of [-1, 1]) {
@@ -128,6 +167,13 @@ function facade(side) {
 
     // Upper storey
     add(box([-COURT - 48, COURT, 232], [COURT, COURT + 48, 440], { all: M.stucco, bottom: null, top: null, north: null }));
+    if (isJapanese) {
+        japanese.upperStorey(add, WINDOW_X, side);
+        japanese.lanterns(add, BAY_X);
+        japanese.stoneLantern(add, 566, 566);
+        if (side % 2 === 0) japanese.torii(add);
+        return parts;
+    }
     add(box([-COURT - 48, COURT - 8, 232], [COURT - 8, COURT, 246], { all: M.concrete, north: null }));
     add(box([-COURT - 48, COURT - 18, 440], [COURT - 18, COURT + 48, 456], { all: M.concrete, north: null, top: null }));
     add(box([-COURT - 48, COURT - 22, 456], [COURT - 22, COURT + 48, 462], M.dark));
@@ -181,6 +227,11 @@ function movingPlatform() {
             prism(8, r + 24, h / 3, (2 * h) / 3, { all: M.plinth, bottom: null }),
             prism(8, r, (2 * h) / 3, h, { side: M.concrete, top: M.inlay, bottom: null }),
             prism(8, r + 1.5, h - 8, h - 5, M.accent),
+            // Line on the tiles where the player is stopped
+            ...EDGE_PANELS.map(({ nx, ny }) => {
+                const at = (d, s) => [nx * d - ny * d * Math.tan(Math.PI / 8) * s, ny * d + nx * d * Math.tan(Math.PI / 8) * s, h + 0.3], outer = PLATFORM.clip + 1, inner = outer - 2;
+                return [{ points: [at(outer, -1), at(outer, 1), at(inner, 1), at(inner, -1)], ...M.accent }];
+            }),
         ].map((faces) => mesh(faces)),
     });
 }
@@ -210,6 +261,19 @@ function movingCovers() {
     });
 }
 
+/** Hidden until the script fades them in; see src/edge.js. */
+function edgePanels() {
+    const r = PLATFORM.clip + 1, half = r * Math.tan(Math.PI / 8), z0 = PLATFORM.height, z1 = z0 + 96;
+    return EDGE_PANELS.map(({ name, nx, ny }) => {
+        const at = (along, z) => [nx * r - ny * along, ny * r + nx * along, z];
+        const points = [at(half, z0), at(-half, z0), at(-half, z1), at(half, z1)];
+        return entity("func_brush", {
+            origin: [nx * r, ny * r, z0], targetname: name, Solidity: 1, StartDisabled: 0, rendermode: "kRenderTransAlpha", renderamt: 0, rendercolor: "255 138 43", disableshadows: 1,
+            meshes: [mesh([{ points, material: "materials/aim_reflex/edge.vmat", size: 96, shift: [0, z1] }], { castShadows: false, physics: "none" })],
+        });
+    });
+}
+
 function platformClip() {
     const inner = PLATFORM.clip, outer = inner + 12, z0 = 0, z1 = PLATFORM.height + 200;
     return Array.from({ length: 8 }, (_, i) => {
@@ -224,15 +288,14 @@ function platformClip() {
     });
 }
 
-function lighting() {
+function lighting({ sky, skyYaw, sun, ambient }) {
     return [
-        // Turned so the painted sun sits where light_environment shines from.
-        entity("env_sky", { origin: [0, 0, 300], angles: [0, 112, 0], targetname: "sky", StartDisabled: 0, skyname: "materials/skybox/sky_de_overpass_01.vmat", tint_color: "255 255 255", brightnessscale: "1.0" }),
+        entity("env_sky", { origin: [0, 0, 300], angles: [0, skyYaw, 0], targetname: "sky", StartDisabled: 0, skyname: sky, tint_color: "255 255 255", brightnessscale: "1.0" }),
         entity("light_environment", {
-            origin: [0, 0, 320], angles: [46, 62, 0], enabled: 1, color: "255 232 200", brightness: "2.5", range: 512, castshadows: 1, nearclipplane: 1,
+            origin: [0, 0, 320], enabled: 1, ...sun, range: 512, castshadows: 1, nearclipplane: 1,
             shadowpriority: -1, style: 0, fademindist: -250, fademaxdist: 1250, rendertocubemaps: 1, bouncescale: "1.0", renderdiffuse: 1, renderspecular: 1,
             rendertransmissive: 1, directlight: 1, indirectlight: 1, angulardiameter: "0.6", cascadecrossfade: "0.1", cascadedistancefade: "0.05",
-            skycolor: "226 232 244", skyintensity: "1.2", skytexture: "sky", skytexturescale: "1.0", skyambientbounce: "0 0 0", sunlightminbrightness: 32,
+            skycolor: ambient.color, skyintensity: ambient.intensity, skytexture: "sky", skytexturescale: "1.0", skyambientbounce: "0 0 0", sunlightminbrightness: 32,
             skydirectlight: 1, skybouncescale: "1.0", brightnessscale: "1.0", ambient_occlusion: 0, baked_light_indexing: 1, minroughness: 0, clientSideEntity: 1,
         }),
         entity("env_combined_light_probe_volume", {
@@ -251,20 +314,27 @@ function lighting() {
 const prop = (model, origin, { yaw = 0, scale = 1, solid = 0 } = {}) =>
     entity("prop_static", { origin, angles: [0, yaw, 0], scales: [scale, scale, scale], model: `models/${model}.vmdl`, skin: "default", solid, disableshadows: 0, bakelighting: 1 });
 
-function greenery() {
-    const trees = ["props/de_dust/hr_dust/foliage/olive_tree_01", "props/de_dust/hr_dust/foliage/olive_tree_02", "props/de_dust/hr_dust/foliage/olive_tree_03", "props/de_dust/hr_dust/foliage/olive_tree_01b"];
-    const cypress = [0, 1, 2, 3].flatMap((side) => [-860, -350, -240, 230, 720, 850].map((x, i) => {
-        const p = rotate({ x, y: WALL + 170 + (i % 2) * 60 }, side);
-        return prop(`foliage/trees/cypress_02/cypress02_large_${"abc"[(i + side) % 3]}`, [p.x, p.y, -30], { yaw: side * 50 + i * 77, scale: 1.65 + (i % 3) * 0.2 });
-    }));
-    const shrubs = [0, 1, 2, 3].flatMap((side) => [[636, 640], [724, 646], [640, 724], [722, 722]].map(([x, y], i) => {
-        const p = rotate({ x, y }, side);
-        return prop(`de_inferno/imported/imported_viburnum_davidii_bush_0${(i + side) % 3 + 1}`, [p.x, p.y, 24], { yaw: side * 40 + i * 110, scale: 0.6 });
-    }));
-    return [...cypress, ...shrubs, ...[0, 1, 2, 3].map((side) => {
-        const p = rotate({ x: 680, y: 680 }, side);
-        return prop(trees[side], [p.x, p.y, 24], { yaw: side * 97 });
-    })];
+function greenery({ trees, backdrop, backdropDistance, petals }) {
+    const out = [];
+    for (const side of [0, 1, 2, 3]) {
+        const at = (x, y) => rotate({ x, y }, side);
+        [-860, -350, -240, 230, 720, 850].forEach((x, i) => {
+            const p = at(x, WALL + backdropDistance + (i % 2) * 60), { model, scale } = backdrop[(i + side) % backdrop.length];
+            out.push(prop(model, [p.x, p.y, -30], { yaw: side * 50 + i * 77, scale: scale + (i % 3) * 0.2 }));
+        });
+        [[636, 640], [724, 646], [640, 724], [722, 722]].forEach(([x, y], i) => {
+            const p = at(x, y);
+            out.push(prop(`de_inferno/imported/imported_viburnum_davidii_bush_0${(i + side) % 3 + 1}`, [p.x, p.y, 24], { yaw: side * 40 + i * 110, scale: 0.6 }));
+        });
+        const p = at(680, 680), { model, scale } = trees[side];
+        out.push(prop(model, [p.x, p.y, 24], { yaw: side * 97, scale }));
+        if (petals) for (const [x, y, half, z] of [[655, 655, 170, 0.9], [560, 470, 95, 0.9], [440, 700, 100, 0.9], [830, 500, 80, 0.9], [680, 680, 74, 24.6]]) {
+            const c = at(x, y), sheet = box([c.x - half, c.y - half, z - 1], [c.x + half, c.y + half, z], { top: mat("aim_reflex/sakura_petals", half * 2), side: null, bottom: null });
+            // Mapped from its own corner: the texture is one round scatter and must not tile across the edge.
+            out.push(mesh(sheet.map((f) => ({ ...f, shift: [half - c.x, c.y + half] })), { castShadows: false, physics: "none" }));
+        }
+    }
+    return out;
 }
 
 function porticoLights() {
@@ -298,18 +368,21 @@ function spawns() {
     return out;
 }
 
-export function buildArena() {
-    const parts = [...court(), ...[0, 1, 2, 3].flatMap((side) => facade(side).map((p) => ({ ...p, faces: turn(p.faces, side) })))];
+export function buildArena(theme = "day") {
+    const look = THEMES[theme];
+    Object.assign(M, look.materials);
+    const parts = [...court(), ...[0, 1, 2, 3].flatMap((side) => facade(side, look.isJapanese).map((p) => ({ ...p, faces: turn(p.faces, side) })))];
     return mapDocument([
         ...parts.map((p) => mesh(p.faces, p.options)),
         ...platformClip(),
         movingPlatform(),
+        ...edgePanels(),
         ...movingCovers(),
-        ...greenery(),
+        ...greenery(look),
         ...porticoLights(),
         ...portalLights(),
         ...spawns(),
-        ...lighting(),
+        ...lighting(look),
         entity("info_map_parameters", { origin: [0, 0, 64], buying: 3, bombradius: 500, petpopulation: 0, botmaxvisiondistance: -1 }),
         entity("point_nav_walkable", { origin: [260, 0, 16] }),
         ...[["sound_hit", "AimReflex.Hit"], ["sound_head", "AimReflex.Headshot"]].map(([targetname, soundName]) =>

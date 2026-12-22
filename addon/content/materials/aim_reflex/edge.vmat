@@ -1,0 +1,19 @@
+Layer0
+{
+	shader "csgo_unlitgeneric.vfx"
+
+	F_BLEND_MODE 1
+	F_UNLIT 1
+	F_RENDER_BACKFACES 1
+	TextureColor "materials/aim_reflex/edge_color.tga"
+	TextureTranslucency "materials/aim_reflex/edge_trans.tga"
+	g_flModelTintAmount "1.000"
+	g_vColorTint "[1.000000 1.000000 1.000000 0.000000]"
+	g_nTextureAddressModeV "1"
+	g_bFogEnabled "0"
+
+	SystemAttributes
+	{
+		PhysicsSurfaceProperties "glass"
+	}
+}

@@ -24,6 +24,8 @@ export function updateSight(viewer, targets, now) {
     }
 }
 
+export const isSighted = (slot) => exposures.has(slot);
+
 /** Moment the bot came into view. Answers once per appearance, so only the first hit counts as a reaction. */
 export function takeExposure(slot) {
     const since = exposures.get(slot);

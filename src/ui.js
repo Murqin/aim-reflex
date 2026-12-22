@@ -62,12 +62,29 @@ export function drawSettings(slot, settings) {
     setText(slot, "bots_value", "bots", settings.bots);
     setClass(slot, "stats", "Minimal", settings.hud === "minimal");
     setClass(slot, "stats", "Hidden", settings.hud === "off");
+    setClass(slot, "points", "Off", settings.hud === "off");
 }
 
 export function drawStats(slot, summary, clock) {
     setText(slot, "stats", "clock", formatTime(clock));
-    for (const key of ["kills", "kpm", "headshots", "accuracy", "streak"]) setText(slot, "stats", key, summary[key]);
+    for (const key of ["score", "kills", "kpm", "headshots", "accuracy", "streak"]) setText(slot, "stats", key, summary[key]);
     setText(slot, "stats", "reaction", summary.reaction || "-");
+}
+
+const POINTS_TIME = 0.7;
+let pointsUntil = 0;
+
+/** Short note under the crosshair that says what just changed the score. */
+export function showPoints(slot, points, reason, now) {
+    if (!points) return;
+    setText(slot, "points", "points", `${points > 0 ? "+" : ""}${points}  ${reason}`);
+    setClass(slot, "points", "Loss", points < 0);
+    setClass(slot, "points", "Shown", true);
+    pointsUntil = now + POINTS_TIME;
+}
+
+export function updatePoints(slot, now) {
+    if (now >= pointsUntil) setClass(slot, "points", "Shown", false);
 }
 
 /** Panorama scripts and inline styles are off limits, so every bar height is a style class. */
@@ -83,7 +100,7 @@ export function drawResults(slot, { title, summary, score, best, isRecord }) {
     setText(slot, "results", "score", score);
     setText(slot, "results", "best", best);
     setText(slot, "results", "time", formatTime(summary.elapsed));
-    for (const key of ["kills", "kpm", "headshots", "accuracy", "bestStreak"]) setText(slot, "results", key.toLowerCase(), summary[key]);
+    for (const key of ["kills", "kpm", "headshots", "accuracy", "bestStreak", "escapes"]) setText(slot, "results", key.toLowerCase(), summary[key]);
     setText(slot, "results", "reaction", summary.reaction || "-");
     setClass(slot, "results", "Record", isRecord);
 }

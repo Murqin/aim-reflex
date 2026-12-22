@@ -1,0 +1,21 @@
+Layer0
+{
+	shader "csgo_complex.vfx"
+
+	F_ALPHA_TEST 1
+	F_RENDER_BACKFACES 1
+	g_flAlphaTestReference "0.400"
+	TextureColor "materials/aim_reflex/sakura_petals_color.tga"
+	TextureTranslucency "materials/aim_reflex/sakura_petals_trans.tga"
+	TextureNormal "materials/default/default_normal.tga"
+	TextureRoughness "[0.800000 0.800000 0.800000 0.000000]"
+	TextureAmbientOcclusion "materials/default/default_ao.tga"
+	g_vColorTint "[1.000000 1.000000 1.000000 0.000000]"
+	g_flMetalness "0.000"
+	g_bFogEnabled "1"
+
+	SystemAttributes
+	{
+		PhysicsSurfaceProperties "foliage"
+	}
+}
