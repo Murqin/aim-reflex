@@ -157,7 +157,7 @@ function think() {
     if (pawn?.IsAlive()) {
         const p = pawn.GetAbsOrigin();
         if (!pawn.IsNoclipping() && (Math.hypot(p.x, p.y) > PLATFORM.radius + 20 || p.z < lowestHeight(now) - 24)) placeOnPlatform(pawn);
-        updateEdge(p, standingHeight(now));
+        updateEdge(p, standingHeight(now), pawn.IsNoclipping());
         if (pawn.WasInputJustPressed(CSInputs.USE) && !isResultsOpen(slot())) toggleMenu(!isMenuOpen(slot()));
     }
 

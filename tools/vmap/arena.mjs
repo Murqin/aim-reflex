@@ -14,10 +14,12 @@ const M = {
     concrete: mat("de_overpass/concrete/concrete_16", 160),
     plinth: mat("de_overpass/concrete/concrete_12", 128),
     wood: mat("de_inferno/wood/inferno_wood_floor_01", 128),
+    ground: mat("shared_base/grass/grass_001", 256),
     soil: mat("cs_italy/ground/ground_soil_1", 128),
     dark: mat("aim_reflex/metal_dark", 64),
     bronze: mat("aim_reflex/metal_bronze", 64),
     timber: mat("de_inferno/wood/inferno_wood_floor_01_varnished", 96),
+    board: mat("de_inferno/wood/inferno_wood_floor_01_varnished", 96, { rotate: 90 }),
     pane: mat("aim_reflex/glass_clean", 128),
     room: mat("aim_reflex/room_dark", 64),
     roomLit: mat("aim_reflex/room_lit", 64),
@@ -105,6 +107,9 @@ function windowBay(add, x, variant, isNight) {
         }
     });
 
+    // Rail that hides the gap above the curtains
+    add(box([x - w, y - 7, z1 - 6], [x + w, y - 1, z1], { all: M.dark, north: null, east: null, west: null }));
+
     add(box([x - w, y - 9, z0], [x + w, y - 8.5, z1], { south: M.pane, north: null, east: null, west: null, top: null, bottom: null }));
     for (const [x0, x1, za, zb] of [[x - 15, x - 12.5, z0, z1], [x - w, x - 15, z1 - 32, z1 - 29.5], [x - 12.5, x + w, z1 - 32, z1 - 29.5]])
         add(box([x0, y - 11, za], [x1, y - 8, zb], M.dark));
@@ -118,7 +123,21 @@ function windowBay(add, x, variant, isNight) {
     // Timber screen beside it, like a shutter slid open
     const from = x + w + 10, to = from + 38;
     for (const z of [z0 + 6, z1 - 8]) add(box([from, y - 3, z], [to, y, z + 3], { all: M.dark, north: null }));
-    for (let s = from; s < to; s += 7) add(box([s, y - 6, z0 - 2], [s + 4, y - 3, z1 + 2], M.timber));
+    for (let s = from; s < to; s += 7) add(box([s, y - 6, z0 - 2], [s + 4, y - 3, z1 + 2], M.board));
+}
+
+/** Roof, outer walls and the ground beyond, seen only by someone who flies out with noclip. */
+function shell({ isJapanese }) {
+    const inner = COURT + 48, outer = WALL + 96, far = 6000, parts = [];
+    const add = (faces, options) => parts.push({ faces, options });
+    add(box([-outer, outer - 8, -2], [outer - 8, outer, 440], { all: M.stucco, top: null, bottom: null, east: null }));
+    add(box([-far, outer - 4, -4], [outer - 4, far, -1], { all: M.ground, side: null, bottom: null }), { castShadows: false });
+    if (isJapanese) japanese.outerRoof(add, inner, outer);
+    else {
+        add(box([-outer, inner, 436], [inner, outer, 448], { all: M.concrete, bottom: null, side: null }));
+        add(box([-outer - 6, outer - 10, 436], [outer - 10, outer + 6, 462], { all: M.dark, bottom: null }));
+    }
+    return parts;
 }
 
 /** One side of the courtyard. Spans run from -outer to +inner so four rotated copies tile the corners without overlap. */
@@ -134,7 +153,7 @@ function facade(side, { isJapanese, isNight }) {
         add(box([x - 27, y - 27, 0], [x + 27, y + 27, 14], { all: M.dark, bottom: null }));
         add(box([x - 25, y - 25, 188], [x + 25, y + 25, 200], { all: M.bronze, top: null }));
     }
-    add(box([COURT, COURT, 0], [COURT + 48, COURT + 48, 232], { all: M.concrete, top: null, bottom: null }));
+    add(box([COURT, COURT, 0], [COURT + 48, COURT + 48, 232], { all: isJapanese ? M.beam : M.concrete, top: null, bottom: null }));
     add(box([-COURT, COURT, 200], [COURT, COURT + 48, 232], { all: M.beam, top: null }));
     add(box([-COURT, COURT + 48, 201], [COURT, COURT + 50, 206], { all: M.warm, north: null }));
     add(box([-WALL, COURT + 48, 208], [COURT + 48, WALL, 232], { all: M.wood, top: null, side: null }));
@@ -157,9 +176,9 @@ function facade(side, { isJapanese, isNight }) {
         add(box([x - h, WALL, -16], [x + h, WALL + d, 0], { all: M.dark, side: null, bottom: null }));
         add(box([x - h - 8, WALL + 24, 0], [x - h, WALL + d, t], { all: M.dark, top: null, bottom: null, west: null, north: null }));
         add(box([x + h, WALL + 24, 0], [x + h + 8, WALL + d, t], { all: M.dark, top: null, bottom: null, east: null, north: null }));
-        add(box([x - h, WALL + d, 0], [x + h, WALL + d + 8, t], { all: M.plaster, top: null, bottom: null, north: null, east: null, west: null }));
+        add(box([x - h, WALL + d, 0], [x + h, WALL + d + 8, t], { all: isJapanese ? M.dark : M.plaster, top: null, bottom: null, north: null, east: null, west: null }));
         if (isJapanese) japanese.passage(add, x, PORTAL);
-        else for (let s = x - h + 3; s < x + h - 4; s += 8) add(box([s, WALL + d - 2, 0], [s + 4, WALL + d, t - 8], { all: M.timber, north: null, bottom: null }));
+        else for (let s = x - h + 3; s < x + h - 4; s += 8) add(box([s, WALL + d - 2, 0], [s + 4, WALL + d, t - 8], { all: M.board, north: null, bottom: null }));
         add(box([x - h, WALL + d - 3, t - 8], [x + h, WALL + d, t - 5], { all: M.warm, north: null, east: null, west: null }));
         add(box([x - h, WALL + 24, t], [x + h, WALL + d, t + 8], { all: M.dark, top: null, side: null }));
         for (const s of [-1, 1]) {
@@ -168,8 +187,8 @@ function facade(side, { isJapanese, isNight }) {
             at(h + 3, h + 7, WALL - 13, 0, WALL, t + 7, { all: M.dark, bottom: null, north: null });
             at(h, h + 3, WALL - 8, 0, WALL + 2, t + 3, { all: M.bronze, bottom: null, north: null });
             // Leaf folded back against the side of the passage
-            at(h - 3, h, WALL + 6, 1, WALL + 48, t - 2, { all: M.timber, bottom: null });
-            for (let y = WALL + 9; y < WALL + 44; y += 7) at(h - 4.5, h - 3, y, 6, y + 4, t - 7, { all: M.timber, bottom: null });
+            at(h - 3, h, WALL + 2, 1, WALL + 48, t - 2, { all: M.board, bottom: null });
+            for (let y = WALL + 9; y < WALL + 44; y += 7) at(h - 4.5, h - 3, y, 6, y + 4, t - 7, { all: M.board, bottom: null });
             at(h - 7, h - 5.5, WALL + 10, 38, WALL + 11.5, 92, M.bronze);
             for (const z of [44, 84]) at(h - 5.5, h - 3, WALL + 10, z, WALL + 11.5, z + 2, M.bronze);
         }
@@ -311,8 +330,9 @@ function lighting({ sky, skyYaw, sun, ambient }) {
             skycolor: ambient.color, skyintensity: ambient.intensity, skytexture: "sky", skytexturescale: "1.0", skyambientbounce: "0 0 0", sunlightminbrightness: 32,
             skydirectlight: 1, skybouncescale: "1.0", brightnessscale: "1.0", ambient_occlusion: 0, baked_light_indexing: 1, minroughness: 0, clientSideEntity: 1,
         }),
+        // Starts below the floor: anything lower than the volume falls back to plain sky light and shows a blue rim.
         entity("env_combined_light_probe_volume", {
-            origin: [0, 0, 120], StartDisabled: 0, bakenearz: "2.0", bakefarz: "4096.0", moveable: 0, box_mins: "-1130 -1130 -118", box_maxs: "1130 1130 340",
+            origin: [0, 0, 120], StartDisabled: 0, bakenearz: "2.0", bakefarz: "4096.0", moveable: 0, box_mins: "-1130 -1130 -150", box_maxs: "1130 1130 330",
             voxel_size: "48.0", flood_fill: 1, voxelize: 1, light_probe_volume_from_cubemap: 0, storage: -1, indoor_outdoor_level: 0,
             edge_fade_dists: "0 32 0", clientSideEntity: 1,
         }),
@@ -324,8 +344,9 @@ function lighting({ sky, skyYaw, sun, ambient }) {
     ];
 }
 
+/** Foliage takes its light from the probes: baked per card it turns blotchy. */
 const prop = (model, origin, { yaw = 0, scale = 1, solid = 0 } = {}) =>
-    entity("prop_static", { origin, angles: [0, yaw, 0], scales: [scale, scale, scale], model: `models/${model}.vmdl`, skin: "default", solid, disableshadows: 0, bakelighting: 1 });
+    entity("prop_static", { origin, angles: [0, yaw, 0], scales: [scale, scale, scale], model: `models/${model}.vmdl`, skin: "default", solid, disableshadows: 0, bakelighting: 0 });
 
 function greenery({ trees, backdrop, backdropDistance, petals }) {
     const out = [];
@@ -352,7 +373,8 @@ function greenery({ trees, backdrop, backdropDistance, petals }) {
 }
 
 function porticoLights() {
-    return [0, 1, 2, 3].flatMap((side) => BAY_X.map((x) => {
+    // The outer ones have no door below them; they keep the corners of the walkway from going black.
+    return [0, 1, 2, 3].flatMap((side) => [-980, -745, ...BAY_X, 745].map((x) => {
         const p = rotate({ x, y: COURT + 104 }, side);
         return entity("light_rect", {
             origin: [p.x, p.y, 206], angles: [90, side * 90, 0], enabled: 1, directlight: 1, brightness_units: 1, brightness_lumens: 1500, colormode: 0,
@@ -422,9 +444,11 @@ function spawns() {
 export function buildArena(theme = "day") {
     const look = THEMES[theme];
     Object.assign(M, look.materials);
-    const parts = [...court(), ...[0, 1, 2, 3].flatMap((side) => facade(side, look).map((p) => ({ ...p, faces: turn(p.faces, side) })))];
+    const parts = [...court(), ...[0, 1, 2, 3].flatMap((side) => [...facade(side, look), ...shell(look)].map((p) => ({ ...p, faces: turn(p.faces, side) })))];
     return mapDocument([
         ...parts.map((p) => mesh(p.faces, p.options)),
+        // Spends the lightmap on the court instead of the fields around it.
+        mesh(box([-WALL - 90, -WALL - 90, -24], [WALL + 90, WALL + 90, 470], mat("tools/toolslightmapres", 64)), { castShadows: false, physics: "none" }),
         ...platformClip(),
         movingPlatform(),
         ...edgePanels(),
