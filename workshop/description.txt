@@ -14,7 +14,7 @@ Switch between them from the menu.
 [list]
 [*]Bots that rush, strafe, peek or do a bit of everything
 [*]1 to 10 bots, three speeds, from the front or from every side
-[*]Stand on the raised platform, or lower it and fight at eye level
+[*]Stand on the raised platform, fight at eye level, or sink into a pit and look up at them
 [*]Covers that stay up, stay down, or rise and drop while you play
 [*]12 weapons, armor on or off, headshot only, no reload
 [/list]
@@ -24,10 +24,11 @@ Switch between them from the menu.
 [*]Score for speed, headshots and streaks. A bot that gets away costs you points
 [*]Reaction time, accuracy, headshots and kills per minute
 [*]Free play, a timed sprint, or a race to a number of kills. You set the time and the number
-[*]Warm-up: four drills in a row with one score
+[*]Warm-up: up to eight drills in a row with one score
 [*]Where your misses go: behind the bot, ahead of it, too high, too low, and what to do about it
 [*]Zen: no score, no clock, no sounds from the map
 [*]A chart of your last 12 runs with the same settings
+[*]A calendar of the last year that shows how much you trained each day
 [/list]
 
 [h2]How to play[/h2]

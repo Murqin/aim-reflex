@@ -3,6 +3,7 @@ import { box, prism, mat } from "./shapes.mjs";
 import { COURT, WALL, PLATFORM, COVER, COVERS, COLUMN_X, COLUMN_Y, PLANTER, WARNING_LINE, EDGE_PANELS, rotate } from "../../src/layout.js";
 import * as japanese from "./japanese.mjs";
 import { monoSide, monoCourt, toneFaces, tone } from "./mono.mjs";
+import { floorWithPit } from "./pit.mjs";
 import { BOTS, ATMOSPHERES } from "../../src/settings.js";
 
 const M = {
@@ -228,7 +229,7 @@ function facade(side, { isJapanese, isNight }) {
 function court() {
     const c = COURT + 48, out = [];
     const add = (faces, options) => out.push({ faces, options });
-    add(box([-c, -c, -16], [c, c, 0], { all: M.paving, side: null, bottom: null }));
+    for (const faces of floorWithPit(c, M.paving, M.concrete)) add(faces);
 
     for (const side of [0, 1, 2, 3]) {
         const at = (faces, options) => add(turn(faces, side), options);
@@ -257,15 +258,15 @@ function court() {
     return out;
 }
 
-/** Sinks into the floor for training on level ground. */
+/** Sinks level with the floor, or below it; see src/platform.js for the stops. */
 function movingPlatform() {
-    const { radius: r, height: h, lip } = PLATFORM;
+    const { radius: r, height: h, pit } = PLATFORM;
     return entity("func_movelinear", {
         origin: [0, 0, h / 2],
         targetname: "platform",
         ...MOVES_DOWN,
         speed: 120,
-        movedistance: h - lip,
+        movedistance: h + pit,
         meshes: [
             prism(8, r + 48, 0, h / 3, { all: M.plinth, bottom: null }),
             prism(8, r + 24, h / 3, (2 * h) / 3, { all: M.plinth, bottom: null }),
@@ -306,7 +307,7 @@ function movingCovers() {
 }
 
 /** Nothing in the mono map receives light, and without a lit surface the compiler skips the bake that also lights the bots. This floor lies hidden below the real one. */
-const bouncePlate = () => mesh(box([-WALL - 80, -WALL - 80, -40], [WALL + 80, WALL + 80, -30], { all: mat("ar_baggage/baggage_plaster_wall_smooth_01", 192), side: null, bottom: null }), { castShadows: false, physics: "none" });
+const bouncePlate = () => mesh(box([-WALL - 80, -WALL - 80, -130], [WALL + 80, WALL + 80, -120], { all: mat("ar_baggage/baggage_plaster_wall_smooth_01", 192), side: null, bottom: null }), { castShadows: false, physics: "none" });
 
 /** What is seen is one entity the script can repaint. What stops bots and bullets is invisible world geometry, which also keeps bullet holes away. */
 function monoShell() {
@@ -335,7 +336,7 @@ function edgePanels() {
 }
 
 function platformClip() {
-    const inner = PLATFORM.clip, outer = inner + 12, z0 = 0, z1 = PLATFORM.height + 200;
+    const inner = PLATFORM.clip, outer = inner + 12, z0 = -PLATFORM.pit - 16, z1 = PLATFORM.height + 200;
     return Array.from({ length: 8 }, (_, i) => {
         const corner = (r, k) => {
             const a = ((k + 0.5) / 8) * 2 * Math.PI, d = r / Math.cos(Math.PI / 8);
@@ -358,9 +359,9 @@ function lighting({ sky, skyYaw, sun, ambient, post = "aim_reflex" }) {
             skycolor: ambient.color, skyintensity: ambient.intensity, skytexture: "sky", skytexturescale: "1.0", skyambientbounce: "0 0 0", sunlightminbrightness: 32,
             skydirectlight: 1, skybouncescale: "1.0", brightnessscale: "1.0", ambient_occlusion: 0, baked_light_indexing: 1, minroughness: 0, clientSideEntity: 1,
         }),
-        // Starts below the floor: anything lower than the volume falls back to plain sky light and shows a blue rim.
+        // Starts well below the pit: anything lower than the volume falls back to plain sky light and turns blue, most of all at night.
         entity("env_combined_light_probe_volume", {
-            origin: [0, 0, 120], StartDisabled: 0, bakenearz: "2.0", bakefarz: "4096.0", moveable: 0, box_mins: "-1130 -1130 -150", box_maxs: "1130 1130 330",
+            origin: [0, 0, 120], StartDisabled: 0, bakenearz: "2.0", bakefarz: "4096.0", moveable: 0, box_mins: "-1130 -1130 -246", box_maxs: "1130 1130 330",
             voxel_size: "48.0", flood_fill: 1, voxelize: 1, light_probe_volume_from_cubemap: 0, storage: -1, indoor_outdoor_level: 0,
             edge_fade_dists: "0 32 0", clientSideEntity: 1,
         }),

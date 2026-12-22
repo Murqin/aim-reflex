@@ -4,8 +4,9 @@ import { formatTime } from "./stats.js";
 import { chart, averageRuns, CHART_STEPS } from "./history.js";
 import { addMisses, explainMisses } from "./misses.js";
 import { KEYS } from "./keys.js";
-import { STAGES } from "./warmup.js";
+import { DRILLS } from "./warmup.js";
 import { TINTS, showHex } from "./tint.js";
+import { CELLS, calendar, monthLabels, describeDay, firstDay, overview } from "./activity.js";
 
 let layout;
 /** Values already on screen; every write is a network message, so unchanged ones are skipped. */
@@ -15,6 +16,7 @@ function hud() {
     if (!layout?.IsValid()) {
         [layout] = Entities.FindByName("arena_hud");
         shown.clear();
+        forgetCalendar();
     }
     return layout instanceof CustomHudLayout ? layout : undefined;
 }
@@ -33,16 +35,29 @@ function setText(slot, panel, name, value) {
     hud().SetDialogVariableStringForPlayer(slot, panel, name, text);
 }
 
+/** Shade each calendar cell has on screen. Kept apart from `shown`: hundreds of cells that never change should not cost a message each. */
+let cells, markedCell;
+/** Day in the first cell. Kept from drawing until the click, so a click after midnight still means the day it shows. */
+let shownFrom = 0;
+
+function forgetCalendar() {
+    cells = Array(CELLS).fill(0);
+    markedCell = undefined;
+}
+forgetCalendar();
+
+const milliseconds = (value) => (value ? `${value} ms` : "-");
+
 export const isLayout = (entity) => entity === hud();
 
 export function forgetScreen(slot) {
     for (const key of [...shown.keys()]) if (key.startsWith(`${slot}/`)) shown.delete(key);
     hud()?.ResetForPlayer(slot);
+    forgetCalendar();
 }
 
 export function showMenu(slot, open) {
     setClass(slot, "menu", "Open", open);
-    setClass(slot, "stats", "Covered", open);
     updateCapture(slot);
 }
 
@@ -63,7 +78,7 @@ export const isResultsOpen = (slot) => shown.get(`${slot}/results.Open`) === tru
 
 function updateCapture(slot) {
     const wanted = isMenuOpen(slot) || isResultsOpen(slot);
-    setClass(slot, "keys", "Covered", wanted);
+    for (const panel of ["stats", "keys", "points", "banner"]) setClass(slot, panel, "Covered", wanted);
     if (hud() && hud().IsInputCaptureEnabled(slot) !== wanted) hud().SetInputCaptureEnabled(slot, wanted);
 }
 
@@ -73,17 +88,22 @@ export function drawSettings(slot, settings) {
     for (const key of TOGGLES) setClass(slot, `toggle__${key}`, "Selected", settings[key]);
     for (const k of KNIVES) setClass(slot, `knife__${k.id}`, "Selected", settings.knife === k.id);
     setText(slot, "summary", "weapon", choice(settings, "weapon").label);
-    setText(slot, "summary", "setup", `${settings.bots} bots, ${settings.goal === "warmup" ? "" : `${choice(settings, "movement").label.toLowerCase()}, `}${goalTitle(settings).toLowerCase()}`);
+    setText(slot, "summary", "setup", `${settings.bots} ${settings.bots === 1 ? "bot" : "bots"}, ${settings.goal === "warmup" ? "" : `${choice(settings, "movement").label.toLowerCase()}, `}${goalTitle(settings).toLowerCase()}`);
     setText(slot, "bots_value", "bots", settings.bots);
     const target = TARGETS[settings.goal];
-    setText(slot, "target", "title", target?.title ?? "NO LIMIT");
-    setText(slot, "target", "target", targetText(settings));
+    setText(slot, "target", "title", target?.title ?? "LIMIT");
+    setText(slot, "target", "target", target ? targetText(settings) : "No limit");
     setClass(slot, "target", "Muted", !target);
-    setClass(slot, "movement", "Muted", settings.goal === "warmup");
-    setClass(slot, "tints", "Muted", settings.atmosphere !== "mono");
+    // The warm-up brings its own movements, so their order takes the place of the choice.
+    setClass(slot, "movement", "Unused", settings.goal === "warmup");
+    setClass(slot, "drills", "Unused", settings.goal !== "warmup");
+    for (let n = DRILLS.min; n <= DRILLS.max; n++) setClass(slot, `drills__${n}`, "Selected", n <= settings.drills);
+    setClass(slot, "tints", "Unused", settings.atmosphere !== "mono");
     for (const t of TINTS) setClass(slot, `tint__${t.id}`, "Selected", settings.tint === t.hex);
     drawHex(slot, settings.tint);
+    setText(slot, "history", "empty", settings.goal === "zen" ? "Zen keeps no record of your runs." : "No runs with these settings yet.");
     const visible = feedback(settings);
+    setClass(slot, "page_display", "Muted", visible.isCalm);
     setClass(slot, "stats", "Minimal", visible.hud === "minimal");
     setClass(slot, "stats", "Hidden", visible.hud === "off");
     setClass(slot, "points", "Off", visible.points === "off");
@@ -95,7 +115,7 @@ export const drawHex = (slot, typed) => setText(slot, "hex", "hex", showHex(type
 export function drawStats(slot, summary, clock) {
     setText(slot, "stats", "clock", formatTime(clock));
     for (const key of ["score", "kills", "kpm", "headshots", "accuracy", "streak"]) setText(slot, "stats", key, summary[key]);
-    setText(slot, "stats", "reaction", summary.reaction || "-");
+    setText(slot, "stats", "reaction", milliseconds(summary.reaction));
 }
 
 const POINTS_TIME = 0.7, BANNER_TIME = 2.2;
@@ -127,8 +147,9 @@ export function drawKeys(slot, pawn) {
 }
 
 function drawMisses(slot, panel, misses) {
-    const { shares, tip } = explainMisses(misses);
-    for (const [cause, share] of Object.entries(shares)) setText(slot, panel, cause, share);
+    const { shares, tip } = explainMisses(misses), hasMisses = misses.some(Boolean);
+    for (const [cause, share] of Object.entries(shares)) setText(slot, panel, cause, hasMisses ? `${share}%` : "-");
+    setClass(slot, panel, "NoMisses", !hasMisses);
     setText(slot, panel, "tip", tip);
 }
 
@@ -138,9 +159,11 @@ export function drawHistory(slot, runs, currentMisses) {
         for (let step = 0; step <= CHART_STEPS; step++) setClass(slot, `bar_${i}`, `H${step}`, step === height);
     });
     const average = averageRuns(runs);
-    for (const key of ["runs", "best", "kpm"]) setText(slot, "history", key, average[key]);
-    for (const key of ["headshots", "accuracy"]) setText(slot, "history", key, average[key] ? `${average[key]}%` : "-");
-    setText(slot, "history", "reaction", average.reaction || "-");
+    setClass(slot, "history", "Empty", average.runs === 0);
+    setText(slot, "history", "runs", average.runs);
+    for (const key of ["best", "kpm"]) setText(slot, "history", key, average[key] || "-");
+    for (const key of ["headshots", "accuracy"]) setText(slot, "history", key, average.runs ? `${average[key]}%` : "-");
+    setText(slot, "history", "reaction", milliseconds(average.reaction));
     drawMisses(slot, "history", addMisses([...(runs ?? []).map((r) => r.misses), currentMisses]));
 }
 
@@ -150,8 +173,9 @@ export function drawResults(slot, { title, summary, score, best, isRecord }) {
     setText(slot, "results", "best", best);
     setText(slot, "results", "time", formatTime(summary.elapsed));
     for (const key of ["kills", "kpm", "headshots", "accuracy", "bestStreak", "escapes"]) setText(slot, "results", key.toLowerCase(), summary[key]);
-    setText(slot, "results", "reaction", summary.reaction || "-");
-    for (const [zone, share] of Object.entries(summary.zones)) setText(slot, "results", zone, share);
+    setText(slot, "results", "reaction", milliseconds(summary.reaction));
+    const hasHits = Object.values(summary.zones).some(Boolean);
+    for (const [zone, share] of Object.entries(summary.zones)) setText(slot, "results", zone, hasHits ? `${share}%` : "-");
     drawMisses(slot, "results", summary.misses);
     setClass(slot, "results", "Record", isRecord);
 }
@@ -159,5 +183,29 @@ export function drawResults(slot, { title, summary, score, best, isRecord }) {
 /** Points per drill; empty for every other goal. */
 export function drawStages(slot, scores) {
     setClass(slot, "results", "HasStages", scores.length > 0);
-    STAGES.forEach((_, i) => setText(slot, "results", `stage_${i}`, scores[i] ?? 0));
+    for (let i = 0; i < DRILLS.max; i++) {
+        setClass(slot, `stage_${i}`, "Unused", i >= scores.length);
+        if (i < scores.length) setText(slot, `stage_${i}`, "score", scores[i]);
+    }
+}
+
+export function drawDay(slot, days, cell) {
+    setText(slot, "calendar", "day", describeDay(days, shownFrom + cell));
+    if (markedCell !== undefined && markedCell !== cell) setClass(slot, `day__${markedCell}`, "Selected", false);
+    setClass(slot, `day__${cell}`, "Selected", true);
+    markedCell = cell;
+}
+
+/** Relies on ResetForPlayer having cleared the panel once, see forgetScreen. */
+export function drawCalendar(slot, days, today) {
+    shownFrom = firstDay(today);
+    calendar(days, today).forEach((level, i) => {
+        if (level === cells[i]) return;
+        if (cells[i]) setClass(slot, `day__${i}`, cells[i] < 0 ? "Future" : `L${cells[i]}`, false);
+        if (level) setClass(slot, `day__${i}`, level < 0 ? "Future" : `L${level}`, true);
+        cells[i] = level;
+    });
+    monthLabels(today).forEach((name, i) => setText(slot, `month_${i}`, "month", name));
+    for (const [key, value] of Object.entries(overview(days, today))) setText(slot, "calendar", key, value);
+    drawDay(slot, days, today - shownFrom);
 }

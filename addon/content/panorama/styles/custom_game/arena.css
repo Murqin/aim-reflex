@@ -16,9 +16,8 @@
     vertical-align: top;
     margin-top: 92px;
     flow-children: right;
-    background-color: #14161ab8;
+    background-color: #14161aec;
     border-radius: 6px;
-    border-bottom: 2px solid #ff8a2b;
     padding: 6px 10px 5px 10px;
     transition-property: opacity;
     transition-duration: 0.15s;
@@ -34,7 +33,7 @@
 
 .Stat {
     flow-children: down;
-    width: 84px;
+    width: 94px;
 }
 
 .StatValue {
@@ -46,19 +45,19 @@
 
 .StatLabel {
     horizontal-align: center;
-    font-size: 12px;
-    letter-spacing: 1px;
+    font-size: 14px;
+    letter-spacing: 0.5px;
     color: #b9b2a6;
 }
 
 .Stats.Minimal {
-    background-color: #14161a70;
-    border-bottom: 0px solid #ff8a2b;
+    background-color: #14161ad8;
 }
 
 .Stats.Minimal .StatLabel,
 .Stats.Minimal .Stat_kpm,
 .Stats.Minimal .Stat_headshots,
+.Stats.Minimal .Stat_reaction,
 .Stats.Minimal .Stat_streak {
     visibility: collapse;
 }
@@ -83,7 +82,7 @@
 .Card {
     horizontal-align: center;
     vertical-align: center;
-    background-color: #15171cf5;
+    background-color: #15171c;
     border-radius: 12px;
 }
 
@@ -141,11 +140,9 @@
     border-radius: 12px 0px 0px 12px;
 }
 
-.Title {
-    font-size: 34px;
-    font-weight: bold;
-    letter-spacing: 3px;
-    color: #ffffff;
+.Logo {
+    width: 192px;
+    height: 88px;
 }
 
 .Tabs {
@@ -160,7 +157,6 @@
     height: 50px;
     margin-bottom: 6px;
     border-radius: 7px;
-    border-left: 4px solid #00000000;
     transition-property: background-color;
     transition-duration: 0.08s;
 }
@@ -176,9 +172,23 @@
     background-color: #1d2026;
 }
 
+/* A panel of its own: a border on one side bleeds into the rounded corners of the other. */
+.TabMark {
+    width: 4px;
+    height: 26px;
+    margin-left: 3px;
+    vertical-align: center;
+    border-radius: 2px;
+    background-color: #ff8a2b;
+    visibility: collapse;
+}
+
+.Tab.Selected .TabMark {
+    visibility: visible;
+}
+
 .Tab.Selected {
     background-color: #24272e;
-    border-left: 4px solid #ff8a2b;
 }
 
 .Tab.Selected .ButtonText {
@@ -217,14 +227,14 @@
 .Hint {
     margin-top: 6px;
     horizontal-align: center;
-    font-size: 14px;
-    color: #7d776d;
+    font-size: 16px;
+    color: #a9a397;
 }
 
 .Pages {
     width: fill-parent-flow(1);
     height: 100%;
-    padding: 34px 30px 24px 36px;
+    padding: 34px 30px 24px 38px;
 }
 
 .Page {
@@ -256,27 +266,34 @@
 }
 
 .Pair .Section.Wide {
-    margin-right: 18px;
+    margin-right: 16px;
 }
 
 .Pair .Section.Narrow {
-    width: 212px;
+    width: 220px;
+}
+
+.SectionHead {
+    width: 100%;
+    margin-bottom: 9px;
+    flow-children: right;
 }
 
 .SectionTitle {
-    margin-bottom: 9px;
-    font-size: 15px;
+    font-size: 16px;
     letter-spacing: 2px;
-    color: #a9a397;
+    color: #b9b2a6;
+}
+
+.Aside {
+    margin-left: 12px;
+    font-size: 16px;
+    color: #8d877c;
 }
 
 .Items {
     width: 100%;
     flow-children: right;
-}
-
-.Tiles .Items {
-    flow-children: right-wrap;
 }
 
 .Option,
@@ -285,7 +302,7 @@
 .Step {
     border-radius: 7px;
     background-color: #24272e;
-    border: 1px solid #343841;
+    border: 2px solid #343841;
     transition-property: background-color, border-color;
     transition-duration: 0.08s;
 }
@@ -295,21 +312,66 @@
 .Tile:hover,
 .Step:hover {
     background-color: #30353e;
-    border: 1px solid #596170;
+    border: 2px solid #596170;
 }
+
+/* Only the button that starts a run is filled with the accent, so it stays the first thing to press */
 
 .Option.Selected,
 .Segment.Selected,
 .Tile.Selected {
-    background-color: #ff8a2b;
-    border: 1px solid #ffb070;
+    background-color: #3d2b1b;
+    border: 2px solid #ff8a2b;
+}
+
+.Option.Selected:hover,
+.Segment.Selected:hover,
+.Tile.Selected:hover {
+    background-color: #4d3520;
 }
 
 .Option {
     width: fill-parent-flow(1);
     height: 82px;
     margin-right: 8px;
-    padding: 15px 10px 0px 18px;
+    padding: 14px 8px 0px 16px;
+    flow-children: down;
+}
+
+.Option.Toggle {
+    padding: 0px 8px 0px 16px;
+    flow-children: right;
+}
+
+.Check {
+    width: 26px;
+    height: 26px;
+    vertical-align: center;
+    border-radius: 5px;
+    border: 2px solid #6b7382;
+}
+
+.CheckMark {
+    width: 18px;
+    height: 18px;
+    horizontal-align: center;
+    vertical-align: center;
+    wash-color: #1a1108;
+    opacity: 0;
+}
+
+.Toggle.Selected .Check {
+    background-color: #ff8a2b;
+    border: 2px solid #ff8a2b;
+}
+
+.Toggle.Selected .CheckMark {
+    opacity: 1;
+}
+
+.ToggleText {
+    margin-left: 14px;
+    vertical-align: center;
     flow-children: down;
 }
 
@@ -320,15 +382,17 @@
 }
 
 .OptionNote {
-    font-size: 16px;
+    font-size: 17px;
     color: #a9a397;
 }
 
-.Option.Selected .OptionLabel,
-.Option.Selected .OptionNote,
+.Option.Selected .OptionNote {
+    color: #ffc58f;
+}
+
 .Segment.Selected .ButtonText,
 .Tile.Selected .TileLabel {
-    color: #1a1108;
+    color: #ffffff;
 }
 
 .Segment {
@@ -342,7 +406,7 @@
 }
 
 .Pair .Section.Target {
-    width: 326px;
+    width: 340px;
 }
 
 .Step {
@@ -352,6 +416,10 @@
 
 .Step .ButtonText {
     font-size: 28px;
+}
+
+.Leap .ButtonText {
+    font-size: 20px;
 }
 
 .Counter {
@@ -370,7 +438,7 @@
 .Picture {
     width: fill-parent-flow(1);
     height: 140px;
-    margin-right: 10px;
+    margin-right: 8px;
     border-radius: 8px;
     border: 3px solid #343841;
     transition-property: border-color, brightness;
@@ -403,16 +471,18 @@
     color: #ffffff;
 }
 
+.Tile {
+    width: fill-parent-flow(1);
+}
+
 .WeaponTile {
-    width: 148px;
     height: 92px;
     margin: 0px 8px 8px 0px;
 }
 
 .KnifeTile {
-    width: 126px;
-    height: 74px;
-    margin: 0px 7px 7px 0px;
+    height: 76px;
+    margin: 0px 8px 8px 0px;
 }
 
 .TileIcon {
@@ -427,7 +497,7 @@
 }
 
 .Tile.Selected .TileIcon {
-    wash-color: #1a1108;
+    wash-color: #ff8a2b;
 }
 
 .TileLabel {
@@ -440,7 +510,7 @@
 
 .KnifeTile .TileLabel {
     margin-bottom: 6px;
-    font-size: 15px;
+    font-size: 16px;
 }
 
 /* Progress page */
@@ -459,6 +529,13 @@
     background-color: #1c1f25;
 }
 
+/* Lines up with the option cards, which end in a gap of the same size */
+
+.History .Averages,
+.CalendarFoot {
+    margin-right: 8px;
+}
+
 .Averages .Stat {
     width: fill-parent-flow(1);
 }
@@ -467,16 +544,33 @@
     font-size: 28px;
 }
 
-.Chart {
+.ChartArea {
     width: 100%;
     height: 218px;
     margin-top: 2px;
+}
+
+.Chart {
+    width: 100%;
+    height: 100%;
     flow-children: right;
+}
+
+.ChartEmpty {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 20px;
+    color: #a9a397;
+    visibility: collapse;
+}
+
+.History.Empty .ChartEmpty {
+    visibility: visible;
 }
 
 .Bar {
     width: fill-parent-flow(1);
-    margin-right: 10px;
+    margin-right: 8px;
     vertical-align: bottom;
     border-radius: 4px 4px 0px 0px;
     background-color: #59616e;
@@ -489,11 +583,12 @@
 }
 
 .Bar.H0 {
+    height: 3px;
     background-color: #2b2f37;
 }
 
-.Bar.H0 {
-    height: 3px;
+#bar_11.H0 {
+    background-color: #2b2f37;
 }
 
 .Bar.H1 {
@@ -548,7 +643,6 @@
     width: 860px;
     padding: 30px 34px 28px 34px;
     flow-children: down;
-    border-top: 3px solid #ff8a2b;
 }
 
 .ResultStats,
@@ -590,7 +684,6 @@
 
 .RecordTag {
     visibility: collapse;
-    margin-right: 10px;
     padding: 2px 8px 0px 8px;
     border-radius: 4px;
     background-color: #ff8a2b;
@@ -601,6 +694,12 @@
 
 .Record .RecordTag {
     visibility: visible;
+}
+
+/* The new best is the big number above, repeating it says nothing */
+
+.Record .BestText {
+    visibility: collapse;
 }
 
 .ResultStats .Stat {
@@ -630,6 +729,9 @@
     horizontal-align: center;
     vertical-align: center;
     margin-top: 150px;
+    padding: 6px 14px 3px 14px;
+    border-radius: 6px;
+    background-color: #14161ad8;
     opacity: 0;
     transform: translateY( 14px );
     transition-property: opacity, transform;
@@ -645,16 +747,20 @@
     visibility: collapse;
 }
 
+.Points.Covered,
+.Banner.Covered {
+    visibility: collapse;
+}
+
 .PointsText {
     font-size: 24px;
     font-weight: bold;
     letter-spacing: 1px;
     color: #ffc58f;
-    text-shadow: 0px 1px 3px 2.0 #000000c0;
 }
 
 .Points.Loss .PointsText {
-    color: #ff5a4f;
+    color: #ff7a6e;
 }
 
 /* Miss analysis and warm-up */
@@ -668,6 +774,10 @@
     margin-top: -8px;
     font-size: 18px;
     color: #ffc58f;
+}
+
+.NoMisses .Tip {
+    color: #a9a397;
 }
 
 .Stages {
@@ -690,7 +800,7 @@
     margin-top: 200px;
     padding: 10px 26px 7px 26px;
     border-radius: 6px;
-    background-color: #14161ab8;
+    background-color: #14161aec;
     opacity: 0;
     transition-property: opacity;
     transition-duration: 0.2s;
@@ -709,8 +819,40 @@
 
 /* Options without an effect right now stay usable, they only step back */
 
-.Section.Muted {
+.Muted .Items {
     opacity: 0.4;
+}
+
+#target.Muted .Step {
+    visibility: collapse;
+}
+
+#target.Muted .Counter {
+    width: 316px;
+    border-radius: 7px;
+    background-color: #24272e;
+}
+
+#target.Muted .Counter Label {
+    font-size: 19px;
+    font-weight: normal;
+}
+
+/* Leaves out what has no effect with the current settings */
+
+.Section.Unused,
+.Stat.Unused {
+    visibility: collapse;
+}
+
+.Notice {
+    font-size: 17px;
+    color: #ffc58f;
+    visibility: collapse;
+}
+
+.Muted .Notice {
+    visibility: visible;
 }
 
 .Swatch {
@@ -769,7 +911,7 @@
     height: 38px;
     margin: 2px;
     border-radius: 5px;
-    background-color: #14161a90;
+    background-color: #14161ad8;
     border: 1px solid #ffffff30;
 }
 
@@ -795,7 +937,7 @@
 .Key_jump Label,
 .Key_fire Label,
 .Key_aim Label {
-    font-size: 14px;
+    font-size: 15px;
 }
 
 .Key.Down {
@@ -840,7 +982,7 @@
 .HexKey {
     width: fill-parent-flow(1);
     height: 44px;
-    margin-right: 4px;
+    margin-right: 5px;
     border-radius: 6px;
     background-color: #24272e;
     border: 1px solid #343841;
@@ -854,4 +996,112 @@
 #hex__back {
     width: 58px;
     margin-right: 8px;
+}
+
+#target__muchless {
+    margin-right: 8px;
+}
+
+#target__muchmore {
+    margin-left: 8px;
+}
+
+/* Calendar */
+
+.Weeks {
+    width: 100%;
+    flow-children: right;
+}
+
+.Weekdays {
+    width: 34px;
+    padding-top: 24px;
+    flow-children: down;
+}
+
+.Weekday {
+    height: 17px;
+    font-size: 14px;
+    color: #a9a397;
+}
+
+.Week {
+    width: 17px;
+    flow-children: down;
+    overflow: noclip;
+}
+
+.Month {
+    width: 17px;
+    height: 24px;
+    overflow: noclip;
+}
+
+.Month Label {
+    width: 40px;
+    font-size: 14px;
+    color: #a9a397;
+}
+
+.Day {
+    width: 14px;
+    height: 14px;
+    margin: 0px 3px 3px 0px;
+    border-radius: 3px;
+    background-color: #262a31;
+}
+
+Button.Day:hover {
+    brightness: 1.5;
+}
+
+Button.Day.Selected {
+    border: 2px solid #ffffff;
+}
+
+.Day.L1 {
+    background-color: #5c3a1c;
+}
+
+.Day.L2 {
+    background-color: #995421;
+}
+
+.Day.L3 {
+    background-color: #d97425;
+}
+
+.Day.L4 {
+    background-color: #ffa04d;
+}
+
+.Day.Future {
+    visibility: collapse;
+}
+
+.CalendarFoot {
+    width: 100%;
+    margin-top: 12px;
+}
+
+.DayText {
+    font-size: 20px;
+    font-weight: bold;
+    color: #ffffff;
+}
+
+.Legend {
+    horizontal-align: right;
+    flow-children: right;
+}
+
+.Legend Label {
+    margin: 0px 0px 0px 5px;
+    font-size: 15px;
+    color: #a9a397;
+}
+
+.Legend .Day {
+    vertical-align: center;
+    margin: 0px 0px 0px 4px;
 }

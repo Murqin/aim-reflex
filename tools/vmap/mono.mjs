@@ -1,4 +1,5 @@
 import { box, mat } from "./shapes.mjs";
+import { floorWithPit } from "./pit.mjs";
 import { COURT, WALL, COLUMN_X, COLUMN_Y, COVERS, COVER, WARNING_LINE } from "../../src/layout.js";
 
 /** Greys of the mono materials, in percent. Written to addon/content/materials/aim_reflex/mono_<n>.vmat. */
@@ -50,7 +51,7 @@ export function monoSide(bays, portal) {
 export function monoCourt() {
     const c = COURT + 48;
     return [
-        box([-c, -c, -16], [c, c, 0], { all: FLOOR, side: null, bottom: null }),
+        ...floorWithPit(c, FLOOR, DETAIL),
         box([-c, -c, HEIGHT], [c, c, HEIGHT + 16], { all: WALLS, side: null, top: null }),
         // Shows where a lowered cover comes back up
         ...COVERS.map(({ x, y, side }) => {

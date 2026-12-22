@@ -6,7 +6,7 @@ const REACTION_RANGE = [0.1, 2];
 
 /** Counters for one run. The clock starts with the first shot so reading the menu never costs time. */
 export function createStats() {
-    return { startedAt: undefined, shots: 0, hits: 0, kills: 0, headshots: 0, streak: 0, bestStreak: 0, lastKillAt: -Infinity, shotLanded: true, impactSeen: true, reactions: [], score: 0, shotCharge: 0, escapes: 0, missCause: undefined, misses: noMisses(), zones: { head: 0, body: 0, limbs: 0 } };
+    return { startedAt: undefined, shots: 0, hits: 0, kills: 0, headshots: 0, streak: 0, bestStreak: 0, lastKillAt: -Infinity, shotLanded: true, impactSeen: true, reactions: [], score: 0, floor: 0, shotCharge: 0, escapes: 0, missCause: undefined, misses: noMisses(), zones: { head: 0, body: 0, limbs: 0 } };
 }
 
 export function recordShot(stats, now) {

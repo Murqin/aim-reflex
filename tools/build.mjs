@@ -5,6 +5,7 @@ import { serialize } from "./vmap/dmx.mjs";
 import { bundle } from "./bundle.mjs";
 import { layoutXml } from "./ui.mjs";
 import { buildArena, mapName, THEMES } from "./vmap/arena.mjs";
+import { ATMOSPHERES } from "../src/settings.js";
 
 const ADDON = "aim_reflex_modern";
 const CS2 = process.env.CS2_PATH ?? "C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive";
@@ -40,16 +41,31 @@ async function run(label, exe, args) {
     }
 }
 
+/** The game looks for one square icon per map name on its loading screen. All of them show the logo of the menu. */
+function writeMapIcons() {
+    const logo = fs.readFileSync(`${ROOT}/addon/content/panorama/images/custom_game/logo.svg`, "utf8");
+    const [, width, height] = logo.match(/viewBox="0 0 (\S+) (\S+)"/).map(Number), scale = 120 / width;
+    const letters = logo.replace(/^<svg[^>]*>|<\/svg>\s*$/g, "");
+    const icon = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><g transform="translate(4 ${(128 - height * scale) / 2}) scale(${scale})">${letters}</g></svg>\n`;
+    for (const { map } of ATMOSPHERES) fs.writeFileSync(`${CONTENT}/panorama/images/map_icons/map_icon_${map}.svg`, icon);
+}
+
 function sync(isRelease) {
     fs.cpSync(`${ROOT}/addon/content`, CONTENT, { recursive: true });
     fs.cpSync(`${ROOT}/addon/game`, GAME, { recursive: true });
+    writeMapIcons();
     for (const f of [SCRIPT, LAYOUT]) fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.writeFileSync(LAYOUT, layoutXml());
-    const script = bundle(`${ROOT}/src/main.js`);
-    fs.writeFileSync(SCRIPT, isRelease ? script.replace("const IS_RELEASE = false", "const IS_RELEASE = true") : script);
+    const script = bundle(`${ROOT}/src/main.js`), marker = "const IS_RELEASE = false";
+    if (!script.includes(marker)) throw new Error(`release.js no longer contains "${marker}"`);
+    fs.writeFileSync(SCRIPT, isRelease ? script.replace(marker, "const IS_RELEASE = true") : script);
 }
 
 async function compileAssets() {
+    // A changed picture is not noticed: it is only compiled along with a layout that is itself out of date. So both results are removed.
+    for (const dir of ["images", "layout"].filter((d) => fs.existsSync(`${GAME}/panorama/${d}`)))
+        for (const d of fs.readdirSync(`${GAME}/panorama/${dir}`, { recursive: true, withFileTypes: true }))
+            if (/\.(vsvg|vxml)_c$/.test(d.name)) fs.rmSync(path.join(d.parentPath, d.name));
     const list = fs.readdirSync(`${ROOT}/addon/content`, { recursive: true, withFileTypes: true })
         .filter((d) => d.isFile() && /\.(js|xml|css|vmat|wav|vsndevts|vmdl|vpcf|vpost)$/.test(d.name))
         .map((d) => path.join(CONTENT, path.relative(`${ROOT}/addon/content`, d.parentPath), d.name));
@@ -77,4 +93,6 @@ if (!["all", "assets", "map"].includes(target) || !QUALITY[quality] || !THEMES[t
 }
 fs.mkdirSync(`${ROOT}/build`, { recursive: true });
 sync(isRelease);
-await Promise.all([target !== "map" && compileAssets(), target !== "assets" && compileMap(quality, theme)]);
+// One after the other: the map compiler builds missing materials too and would write the same files.
+if (target !== "map") await compileAssets();
+if (target !== "assets") await compileMap(quality, theme);

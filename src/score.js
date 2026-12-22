@@ -13,10 +13,10 @@ export function killPoints({ headshot, reaction, streak }) {
     return Math.round((KILL + (headshot ? HEADSHOT : 0) + speed) * multiplier);
 }
 
-/** Changes the score without letting it fall below zero and returns the change that was really applied. */
+/** Changes the score without letting it fall below its floor and returns the change that was really applied. */
 export function applyPoints(stats, points) {
     const before = stats.score;
-    stats.score = Math.max(0, before + points);
+    stats.score = Math.max(stats.floor, before + points);
     return stats.score - before;
 }
 

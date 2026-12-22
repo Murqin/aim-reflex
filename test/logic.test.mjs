@@ -3,17 +3,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createStats, recordShot, settleShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "../src/stats.js";
 import { DEFAULTS, CHOICES, KNIVES, TOGGLES, TARGETS, BOTS, sanitize, applyButton, bestKey, feedback, limits, goalTitle, targetText, COSMETIC } from "../src/settings.js";
-import { BAYS, COVERS, COLUMNS, GATES, COURT, COVER, PLANTER, BREACH_RADIUS, WARNING_LINE } from "../src/layout.js";
+import { PLATFORM, BAYS, COVERS, COLUMNS, GATES, COURT, COVER, PLANTER, BREACH_RADIUS, WARNING_LINE } from "../src/layout.js";
 import { BEHAVIORS, createBehavior } from "../src/behaviors.js";
 import { layoutXml } from "../tools/ui.mjs";
 import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from "../src/score.js";
 import { addRun, chart, CHART_BARS, CHART_STEPS, averageRuns } from "../src/history.js";
 import { CAUSES, classifyMiss, explainMisses, addMisses } from "../src/misses.js";
-import { STAGES, stageAt, stageTimeLeft } from "../src/warmup.js";
+import { STAGES, DRILLS, stageOf, stageAt, stageTimeLeft } from "../src/warmup.js";
 import { TINTS, HEX_KEYS, typeHex, showHex, hexFromChat, hexToColor } from "../src/tint.js";
+import { CELLS, WEEKS, addPlay, calendar, dayNumber, describeDay, duration, firstDay, monthLabels, overview } from "../src/activity.js";
 import { bundle } from "../tools/bundle.mjs";
 import { buildMeshData } from "../tools/vmap/mesh.mjs";
 import { box, prism, mat } from "../tools/vmap/shapes.mjs";
+import { floorWithPit } from "../tools/vmap/pit.mjs";
 
 test("a bullet that hits two bots counts as one accurate shot", () => {
     const s = createStats();
@@ -103,8 +105,8 @@ test("unknown or corrupt saved settings fall back to defaults", () => {
 test("every button in the menu is understood by the script", () => {
     const ids = [...layoutXml().matchAll(/<Button id="([^"]+)"/g)].map((m) => m[1]);
     assert.equal(new Set(ids).size, ids.length);
-    const options = ids.filter((id) => !/^(menu|results|tab|hex)_/.test(id));
-    assert.equal(options.length, Object.values(CHOICES).flat().length + TOGGLES.length + (KNIVES.length > 1 ? KNIVES.length : 0) + TINTS.length + 2 + 4);
+    const options = ids.filter((id) => !/^(menu|results|tab|hex|day)_/.test(id));
+    assert.equal(options.length, Object.values(CHOICES).flat().length + TOGGLES.length + (KNIVES.length > 1 ? KNIVES.length : 0) + TINTS.length + DRILLS.max + 2 + 4);
     for (const id of options) assert.ok(applyButton(DEFAULTS, id), id);
     assert.equal(applyButton(DEFAULTS, "set__weapon__nope"), undefined);
 });
@@ -257,8 +259,8 @@ test("miss advice names the biggest cause and tolerates runs saved without misse
 
 test("the warm-up plays every drill once and ignores the chosen movement", () => {
     assert.ok(STAGES.every((s) => s.movement === "mixed" || BEHAVIORS[s.movement]));
-    assert.deepEqual([stageAt(0, 30), stageAt(119.9, 30), stageAt(120, 30)], [0, STAGES.length - 1, STAGES.length - 1]);
-    assert.equal(stageTimeLeft(120, 30), 0);
+    assert.deepEqual([0, 119.9, 120].map((t) => stageAt(t, { drill: 30, drills: 4 })), [0, 3, 3]);
+    assert.equal(stageTimeLeft(120, { drill: 30, drills: 4 }), 0);
     const warmup = { ...DEFAULTS, goal: "warmup" };
     assert.equal(bestKey(warmup), bestKey({ ...warmup, movement: "rush" }));
 });
@@ -275,7 +277,7 @@ test("time, kills and drill length are adjustable within their limits", () => {
     const time = { ...DEFAULTS, goal: "time" }, kills = { ...DEFAULTS, goal: "kills" }, warmup = { ...DEFAULTS, goal: "warmup" };
     assert.deepEqual(limits(press(time, "muchmore", "less")), { seconds: 69 });
     assert.deepEqual(limits(press(kills, "muchless", "more")), { kills: 91 });
-    assert.deepEqual(limits(press(warmup, "less")), { seconds: 44 * STAGES.length });
+    assert.deepEqual(limits(press(warmup, "less")), { seconds: 44 * 4 });
     assert.deepEqual(limits(press(DEFAULTS, "more")), {});
     assert.equal(press(time, ...Array(60).fill("muchmore")).seconds, TARGETS.time.max);
     assert.equal(sanitize({ seconds: 5000, kills: -3, drill: "x" }).seconds, TARGETS.time.max);
@@ -313,4 +315,92 @@ test("times from one minute on are shown as minutes and seconds", () => {
     assert.equal(targetText({ ...DEFAULTS, goal: "kills", kills: 90 }), "90");
     assert.equal(targetText({ ...DEFAULTS, goal: "zen" }), "-");
     assert.deepEqual([45, 90].map((seconds) => goalTitle({ ...DEFAULTS, goal: "time", seconds })), ["45 second sprint", "1:30 sprint"]);
+});
+
+test("the calendar ends with the current week and starts on a Monday", () => {
+    // Tuesday, 22 December 2026
+    const today = Date.UTC(2026, 11, 22) / 86400000;
+    assert.equal(new Date(firstDay(today) * 86400000).getUTCDay(), 1);
+    const cells = calendar({ [today]: [60, 1], [today - 1]: [45 * 60, 9], [today - 7]: [600, 3] }, today);
+    assert.equal(cells.length, CELLS);
+    assert.deepEqual(cells.slice(-7), [4, 1, -1, -1, -1, -1, -1]);
+    assert.equal(cells.at(-13), 2);
+    const months = monthLabels(today);
+    assert.equal(months.length, WEEKS);
+    assert.deepEqual(months.filter(Boolean).slice(-3), ["Oct", "Nov", "Dec"]);
+    assert.equal(describeDay({ [today]: [3900, 120] }, today), "Tue, 22 Dec 2026: 1 h 5 min, 120 kills");
+    assert.equal(describeDay({}, today), "Tue, 22 Dec 2026: no training");
+});
+
+test("a day changes at the local midnight of the player", () => {
+    const at = (iso, offset) => dayNumber({ getTime: () => Date.parse(iso), getTimezoneOffset: () => offset });
+    assert.equal(at("2026-12-22T20:59:00Z", -180) + 1, at("2026-12-22T21:01:00Z", -180));
+    assert.equal(at("2026-12-22T04:00:00Z", 300), at("2026-12-21T12:00:00Z", 300));
+});
+
+test("play adds up per day, old days are dropped and streaks survive until tomorrow", () => {
+    const days = {}, today = 20809;
+    addPlay(days, today - 400, 100, 5);
+    for (const back of [9, 8, 7, 2, 1]) addPlay(days, today - back, 1800, 10);
+    addPlay(days, today - 1, 60, 2);
+    assert.deepEqual(days[today - 1], [1860, 12]);
+    assert.deepEqual(overview(days, today), { active: 5, time: "2 h 31 min", frags: 52, current: 2, longest: 3 });
+    assert.equal(overview(days, today + 1).current, 0);
+    assert.deepEqual(overview({}, today), { active: 0, time: "0 min", frags: 0, current: 0, longest: 0 });
+    assert.deepEqual([0, 30, 60].map(duration), ["0 min", "<1 min", "1 min"]);
+});
+
+test("the number of warm-up drills is adjustable and the order starts over after the last kind", () => {
+    const warmup = { ...DEFAULTS, goal: "warmup" }, six = applyButton(warmup, "drills__6");
+    assert.deepEqual(limits(six), { seconds: 6 * DEFAULTS.drill });
+    assert.deepEqual([4, 5].map((i) => stageOf(i).movement), [STAGES[0].movement, STAGES[1].movement]);
+    assert.equal(stageAt(10000, six), 5);
+    assert.equal(limits(applyButton(warmup, "drills__1")).seconds, DEFAULTS.drill);
+    assert.deepEqual([0, 99, "x"].map((drills) => sanitize({ drills }).drills), [DRILLS.min, DRILLS.max, DEFAULTS.drills]);
+    // Records from when there were always four drills stay valid.
+    assert.ok(!bestKey(warmup).includes("drills4"));
+    assert.notEqual(bestKey(six), bestKey(warmup));
+    assert.equal(bestKey({ ...DEFAULTS, drills: 6 }), bestKey(DEFAULTS));
+});
+
+test("shooting the cover of a hidden bot counts, a bot nobody can see is never missed any other way", () => {
+    const eye = { x: 0, y: 0, z: 112 };
+    const hidden = { head: { x: 0, y: 600, z: 64 }, feet: { x: 0, y: 600, z: 0 }, velocity: { x: 0, y: 0, z: 0 }, isHidden: true };
+    const visible = { head: { x: 80, y: 500, z: 64 }, feet: { x: 80, y: 500, z: 0 }, velocity: { x: 200, y: 0, z: 0 }, isHidden: false };
+    const cover = { x: 0, y: 540, z: eye.z + ((40 - eye.z) * 540) / 600 };
+    assert.equal(classifyMiss({ eye, impact: cover, targets: [hidden], headOnly: false }), "cover");
+    assert.equal(classifyMiss({ eye, impact: { ...cover, x: 60 }, targets: [hidden], headOnly: false }), undefined);
+    assert.equal(classifyMiss({ eye, impact: cover, targets: [hidden, visible], headOnly: false }), "behind");
+});
+
+test("averages count runs without a single headshot or hit", () => {
+    const run = (headshots, reaction) => ({ kpm: 30, headshots, accuracy: 50, reaction });
+    const average = averageRuns([run(100, 300), run(0, 0)]);
+    assert.deepEqual([average.headshots, average.reaction], [50, 300]);
+});
+
+test("a warm-up drill cannot lose points earned in the drill before it", () => {
+    const s = createStats();
+    applyPoints(s, 150);
+    s.floor = s.score;
+    assert.equal(penalizeEscape(s) + 0, 0);
+    applyPoints(s, 100);
+    assert.equal(penalizeEscape(s), -75);
+    assert.equal(s.score, 175);
+});
+
+test("days that left the calendar are not part of its totals", () => {
+    const today = 20809;
+    assert.equal(overview({ [today - 500]: [3600, 40], [today]: [60, 2] }, today).frags, 2);
+});
+
+test("an unknown step button is not an option", () => {
+    assert.equal(applyButton({ ...DEFAULTS, goal: "time" }, "target__huge"), undefined);
+});
+
+test("the floor closes around the shaft of the platform without gaps or overlaps", () => {
+    const area = (points) => Math.abs(points.reduce((sum, [x, y], i) => { const [nx, ny] = points[(i + 1) % points.length]; return sum + x * ny - nx * y; }, 0)) / 2;
+    const top = floorWithPit(944, mat("floor"), mat("wall")).flat().filter((f) => f.points.every((p) => p[2] === 0));
+    const hole = 8 * Math.tan(Math.PI / 8) * (PLATFORM.radius + 2) ** 2;
+    assert.ok(Math.abs(top.reduce((sum, f) => sum + area(f.points), 0) - (1888 ** 2 - hole)) < 1);
 });

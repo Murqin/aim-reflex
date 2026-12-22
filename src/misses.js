@@ -24,12 +24,18 @@ function passing(eye, impact, { head }) {
     return { range, right, reached: along, side: ((bullet.x * right.x + bullet.y * right.y) * range) / along, z: eye.z + (bullet.z * range) / along };
 }
 
+function sideMiss({ target: { velocity }, right, side }) {
+    const speed = velocity.x * right.x + velocity.y * right.y;
+    if (Math.abs(speed) < STANDING) return "beside";
+    return Math.sign(speed) === Math.sign(side) ? "ahead" : "behind";
+}
+
 /**
  * Names the reason a bullet missed the closest of the visible targets, or undefined when it was not aimed at any.
- * A target is { head, feet, velocity }; `impact` is the first surface the bullet hit, so spread and recoil are included.
+ * A target is { head, feet, velocity, isHidden }. A hidden one can only be missed by hitting what it hides behind. `impact` is the first surface the bullet hit, so spread and recoil are included.
  */
 export function classifyMiss({ eye, impact, targets, headOnly }) {
-    let best;
+    let best, isBlocked = false;
     for (const target of targets) {
         const p = passing(eye, impact, target);
         if (!p) continue;
@@ -37,15 +43,13 @@ export function classifyMiss({ eye, impact, targets, headOnly }) {
         const above = p.z - target.head.z - HEAD_RADIUS;
         const below = (headOnly ? target.head.z - HEAD_RADIUS : target.feet.z) - p.z;
         const gap = Math.max(beside, above, below);
-        if (gap < p.range * RELATED && !(best?.gap <= gap)) best = { ...p, target, beside, above, below, gap };
+        if (gap <= 0 && p.reached < p.range - 40) isBlocked = true;
+        if (!target.isHidden && gap < p.range * RELATED && !(best?.gap <= gap)) best = { ...p, target, beside, above, below, gap };
     }
-    if (!best) return undefined;
-    if (best.gap <= 0 && best.reached < best.range - 40) return "cover";
-    if (best.gap > 0 && best.gap === best.above) return "high";
-    if (best.gap > 0 && best.gap === best.below) return "low";
-    const { velocity } = best.target, speed = velocity.x * best.right.x + velocity.y * best.right.y;
-    if (Math.abs(speed) < STANDING) return "beside";
-    return Math.sign(speed) === Math.sign(best.side) ? "ahead" : "behind";
+    if (!best || best.gap <= 0) return isBlocked ? "cover" : best && sideMiss(best);
+    if (best.gap === best.above) return "high";
+    if (best.gap === best.below) return "low";
+    return sideMiss(best);
 }
 
 export const noMisses = () => CAUSES.map(() => 0);

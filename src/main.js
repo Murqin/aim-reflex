@@ -7,14 +7,15 @@ import { setBotCount, updateBots, redeployBots, onBotKilled, isVanishing, forget
 import { updateSight, takeExposure, isSighted } from "./sight.js";
 import { addRun } from "./history.js";
 import { classifyMiss } from "./misses.js";
-import { STAGES, stageAt, stageTimeLeft } from "./warmup.js";
+import { stageOf, stageAt, stageTimeLeft } from "./warmup.js";
 import { paintScene } from "./scene.js";
 import { typeHex, isHex, hexFromChat } from "./tint.js";
+import { addPlay, dayNumber } from "./activity.js";
 import { ADDON } from "./release.js";
 import { setPlatform, standingHeight, lowestHeight } from "./platform.js";
 import { updateEdge } from "./edge.js";
 import { setCovers, updateCovers } from "./covers.js";
-import { isLayout, forgetScreen, showMenu, showPage, showResults, isMenuOpen, isResultsOpen, drawSettings, drawStats, drawResults, drawHistory, showPoints, showBanner, updateNotes, drawKeys, drawStages, drawHex } from "./ui.js";
+import { isLayout, forgetScreen, showMenu, showPage, showResults, isMenuOpen, isResultsOpen, drawSettings, drawStats, drawResults, drawHistory, showPoints, showBanner, updateNotes, drawKeys, drawStages, drawHex, drawCalendar, drawDay } from "./ui.js";
 
 const TEAM_PLAYER = 3;
 const SERVER_RULES = {
@@ -24,16 +25,22 @@ const SERVER_RULES = {
     bot_join_after_player: 0, bot_chatter: "off", bot_stop: 1, bot_allow_grenades: 0, sv_disable_radar: 1,
 };
 
-let settings = sanitize(), bests = {}, history = {}, stats = createStats(), finished = false, lastThink = 0, nextDraw = 0;
+let settings = sanitize(), bests = {}, history = {}, activity = {}, stats = createStats(), finished = false, lastThink = 0, nextDraw = 0;
+/** Clock of the run. It stands still while the menu is open, and so do the bots. */
+let runTime = 0;
+/** Movers ignore inputs while the map is activating. Until then nothing is sent, or the script would believe they had moved. */
+let areMoversReady = false;
 /** Copy of the player data while an automated run is in progress; nothing is written to disk meanwhile. */
 let sandboxed;
 /** Drill of the warm-up that is being played, and the points made in the ones before it. */
 let stage = 0, stageScores = [];
 /** Digits of a colour code that is still being entered in the menu. */
 let typedHex = "";
+/** Play that is not in the calendar yet. Saving writes to the disk, so it is collected first. */
+let unsaved = { seconds: 0, kills: 0 }, lastActionAt = -Infinity;
+const PAUSE = 20, SAVE_EVERY = 60;
 /** The arena trains one person; anyone else who joins shares the platform but not the statistics. */
 let trainee;
-
 
 function load() {
     try {
@@ -41,6 +48,7 @@ function load() {
         settings = sanitize(saved.settings);
         bests = saved.bests ?? {};
         history = saved.history ?? {};
+        activity = saved.activity ?? {};
     } catch (e) {
         Console.Log(`[arena] ignoring unreadable save data: ${e}`);
     }
@@ -48,13 +56,28 @@ function load() {
     const current = ATMOSPHERES.find((a) => Instance.GetMapName().endsWith(a.map));
     if (current) settings.atmosphere = current.id;
 }
-const save = () => sandboxed || Instance.SetSaveData(JSON.stringify({ settings, bests, history }));
+const save = () => sandboxed || Instance.SetSaveData(JSON.stringify({ settings, bests, history, activity }));
 
 function applyServerRules() {
     // bot_stop is a cheat convar; without it the bots would follow their own AI instead of the script.
     Console.SetConvar("sv_cheats", true);
     for (const [name, value] of Object.entries(SERVER_RULES)) Console.ServerCommand(`${name} ${value}`);
     Console.ServerCommand("mp_warmup_end");
+}
+
+function savePlay() {
+    if (unsaved.seconds < 1 && !unsaved.kills) return;
+    // At least one second, so kills made right before leaving are not lost.
+    addPlay(activity, dayNumber(), Math.max(1, Math.round(unsaved.seconds)), unsaved.kills);
+    unsaved = { seconds: 0, kills: 0 };
+    save();
+}
+
+/** Only time spent shooting counts, not a game left open on the menu. */
+function trackPlay(now, dt) {
+    if (now - lastActionAt > PAUSE || isMenuOpen(slot()) || isResultsOpen(slot())) return;
+    unsaved.seconds += dt;
+    if (unsaved.seconds >= SAVE_EVERY) savePlay();
 }
 
 const traineePawn = () => {
@@ -108,29 +131,32 @@ function closeRun() {
     stats.closed = true;
     settleShot(stats);
     // Free play has no fixed end, so time spent idle after the last kill is not held against the player.
-    const summary = summarize(stats, settings.goal === "free" ? stats.lastKillAt : Instance.GetGameTime());
+    const summary = summarize(stats, settings.goal === "free" ? stats.lastKillAt : runTime);
     if (addRun(history, bestKey(settings), summary)) save();
 }
 
 /** The settings as they are played: the warm-up picks the movement itself. */
-const played = () => (settings.goal === "warmup" ? { ...settings, movement: STAGES[stage].movement } : settings);
+const played = () => (settings.goal === "warmup" ? { ...settings, movement: stageOf(stage).movement } : settings);
 
-function announceStage(now) {
-    if (settings.goal === "warmup") showBanner(slot(), `${stage + 1} / ${STAGES.length}   ${STAGES[stage].label}`, now);
+function announceStage() {
+    if (settings.goal === "warmup") showBanner(slot(), `${stage + 1} / ${settings.drills}   ${stageOf(stage).label}`, Instance.GetGameTime());
 }
 
 const bankStage = () => stageScores.push(stats.score - stageScores.reduce((a, b) => a + b, 0));
 
-function advanceWarmup(elapsed, now) {
-    if (settings.goal !== "warmup" || stageAt(elapsed, settings.drill) === stage) return;
+function advanceWarmup(elapsed) {
+    if (settings.goal !== "warmup" || stageAt(elapsed, settings) === stage) return;
     bankStage();
-    stage = stageAt(elapsed, settings.drill);
-    redeployBots(played(), now);
-    announceStage(now);
+    stage = stageAt(elapsed, settings);
+    // Penalties of this drill must not eat into the points of the ones before it.
+    stats.floor = stats.score;
+    redeployBots(played(), runTime);
+    announceStage();
 }
 
 function moveArena() {
     paintScene(settings);
+    if (!areMoversReady) return;
     setPlatform(settings.platform, Instance.GetGameTime());
     setCovers(settings.covers);
 }
@@ -141,38 +167,40 @@ function startRun() {
     finished = false;
     stage = 0;
     stageScores = [];
+    lastHits.clear();
     const pawn = traineePawn();
     if (pawn?.IsAlive()) {
         placeOnPlatform(pawn);
         equip();
     }
-    redeployBots(played(), Instance.GetGameTime());
+    redeployBots(played(), runTime);
     if (!trainee) return;
     showResults(slot(), false);
-    announceStage(Instance.GetGameTime());
+    announceStage();
 }
 
-function finishRun(now) {
+function finishRun() {
     finished = true;
     closeRun();
-    const summary = summarize(stats, now), key = bestKey(settings), timed = limits(settings).seconds !== undefined;
+    savePlay();
+    const summary = summarize(stats, runTime), key = bestKey(settings), timed = limits(settings).seconds !== undefined;
     const score = timed ? summary.score : Number(summary.elapsed.toFixed(1));
     const previous = bests[key];
-    const isRecord = previous === undefined || (timed ? score > previous : score < previous);
+    const isRecord = timed ? score > (previous ?? 0) : previous === undefined || score < previous;
     if (isRecord) {
         bests[key] = score;
         save();
     }
     const show = (v) => (timed ? `${v} points` : `${v.toFixed(1)} s`);
-    drawResults(slot(), { title: goalTitle(settings), summary, score: show(score), best: show(bests[key]), isRecord });
+    drawResults(slot(), { title: goalTitle(settings), summary, score: show(score), best: bests[key] === undefined ? "No best yet" : `Best ${show(bests[key])}`, isRecord });
     if (settings.goal === "warmup") bankStage();
     drawStages(slot(), stageScores);
     showResults(slot(), true);
 }
 
-function clock(now) {
-    const { elapsed } = summarize(stats, now);
-    if (settings.goal === "warmup") return stageTimeLeft(elapsed, settings.drill);
+function clock() {
+    const { elapsed } = summarize(stats, runTime);
+    if (settings.goal === "warmup") return stageTimeLeft(elapsed, settings);
     return settings.goal === "time" ? settings.seconds - elapsed : elapsed;
 }
 
@@ -195,23 +223,27 @@ function think() {
         if (pawn.WasInputJustPressed(CSInputs.USE) && !isResultsOpen(slot())) toggleMenu(!isMenuOpen(slot()));
     }
 
-    updateCovers(settings.covers, now, botPositions());
     updateNotes(slot(), now);
+    trackPlay(now, dt);
+    if (isMenuOpen(slot())) return;
+    runTime += dt;
+    if (areMoversReady) updateCovers(settings.covers, runTime, botPositions());
     if (!finished) {
-        updateBots(played(), now, dt, (bot) => {
+        updateBots(played(), runTime, dt, (bot) => {
+            lastHits.delete(bot);
             // Counts as the suicide of the bot, not as a kill of the player.
             if (feedback(settings).isCalm) return bot.Kill();
             breakStreak(stats);
             stats.escapes++;
             showPoints(slot(), penalizeEscape(stats), "ESCAPED", now);
         });
-        if (pawn?.IsAlive()) updateSight(pawn, liveTargets(), now);
-        const goal = limits(settings), elapsed = stats.startedAt === undefined ? 0 : now - stats.startedAt;
-        if ((goal.seconds && elapsed >= goal.seconds) || (goal.kills && stats.kills >= goal.kills)) finishRun(now);
-        else advanceWarmup(elapsed, now);
+        if (pawn?.IsAlive()) updateSight(pawn, liveTargets(), runTime);
+        const goal = limits(settings), elapsed = stats.startedAt === undefined ? 0 : runTime - stats.startedAt;
+        if ((goal.seconds && elapsed >= goal.seconds) || (goal.kills && stats.kills >= goal.kills)) finishRun();
+        else advanceWarmup(elapsed);
         if (now >= nextDraw) {
             nextDraw = now + 0.1;
-            drawStats(slot(), summarize(stats, now), clock(now));
+            drawStats(slot(), summarize(stats, runTime), clock());
         }
     }
 }
@@ -221,6 +253,8 @@ const drawProgress = () => drawHistory(slot(), history[bestKey(settings)], stats
 
 function toggleMenu(open) {
     if (open) {
+        savePlay();
+        drawCalendar(slot(), activity, dayNumber());
         drawSettings(slot(), settings);
         drawProgress();
     }
@@ -241,6 +275,7 @@ function changeSettings(next) {
     if (previous.tint !== next.tint) paintScene(settings);
     if (previous.atmosphere !== next.atmosphere) {
         closeRun();
+        savePlay();
         Console.ServerCommand(`map_workshop ${ADDON} ${choice(next, "atmosphere").map}`);
         return;
     }
@@ -269,12 +304,15 @@ function start() {
 Instance.SetThink(think);
 Instance.OnActivate(() => {
     start();
-    // Movers ignore inputs that arrive while the map is still activating.
-    Instance.Delay(0.5).then(moveArena);
+    Instance.Delay(0.5).then(() => {
+        areMoversReady = true;
+        moveArena();
+    });
 });
 Instance.OnScriptReload({
     after: () => {
         start();
+        areMoversReady = true;
         moveArena();
         for (const c of Instance.GetAllPlayerControllers()) if (c.IsConnected() && !c.IsBot()) welcome(c);
     },
@@ -295,7 +333,9 @@ Instance.OnPlayerActivate(({ player }) => {
 });
 Instance.OnPlayerDisconnect(({ playerSlot }) => {
     forgetBot(playerSlot);
-    if (trainee?.GetPlayerSlot() === playerSlot) closeRun();
+    if (trainee?.GetPlayerSlot() !== playerSlot) return;
+    closeRun();
+    savePlay();
 });
 Instance.OnPlayerReset(({ player }) => {
     // Weapons handed out during the reset itself are overwritten by the default loadout.
@@ -315,31 +355,34 @@ Instance.OnModifyPlayerDamage(({ player, attacker }) => {
 
 const HIT_ZONES = new Map([[CSHitGroup.HEAD, "head"], ...[CSHitGroup.LEFTARM, CSHitGroup.RIGHTARM, CSHitGroup.LEFTLEG, CSHitGroup.RIGHTLEG].map((g) => [g, "limbs"])]);
 
-/** Remembered because the kill event itself does not say where the bullet landed. */
-let lastHitGroup = CSHitGroup.INVALID, lastReaction;
+/** Last hit on each bot, because the kill event itself does not say where the bullet landed. One bullet can kill two. */
+const lastHits = new Map();
 Instance.OnPlayerDamage(({ player, attacker, damageTypes, hitGroup }) => {
     if (finished || attacker !== traineePawn() || !isBotPawn(player)) return;
-    lastHitGroup = hitGroup;
+    const hit = { headshot: hitGroup === CSHitGroup.HEAD, reaction: lastHits.get(player)?.reaction };
+    lastHits.set(player, hit);
     if (!(damageTypes & CSDamageTypes.BULLET)) return;
     if (!stats.shotLanded) refundShot(stats);
     recordHit(stats, HIT_ZONES.get(hitGroup));
-    const now = Instance.GetGameTime(), since = takeExposure(player.GetOriginalPlayerController().GetPlayerSlot());
-    if (since !== undefined) lastReaction = recordReaction(stats, since, now);
-    if (feedback(settings).hitsound === "on") Entities.FireInput({ name: hitGroup === CSHitGroup.HEAD ? "sound_head" : "sound_hit", input: "StartSound" });
+    const since = takeExposure(player.GetOriginalPlayerController().GetPlayerSlot());
+    if (since !== undefined) hit.reaction = recordReaction(stats, since, runTime);
+    if (feedback(settings).hitsound === "on") Entities.FireInput({ name: hit.headshot ? "sound_head" : "sound_hit", input: "StartSound" });
 });
 Instance.OnPlayerKill(({ player, attacker }) => {
     if (!isBotPawn(player)) return;
-    const now = Instance.GetGameTime();
-    onBotKilled(player.GetOriginalPlayerController(), now);
+    onBotKilled(player.GetOriginalPlayerController(), runTime);
+    const { headshot = false, reaction } = lastHits.get(player) ?? {};
+    lastHits.delete(player);
     if (finished || attacker !== traineePawn()) return;
-    const headshot = lastHitGroup === CSHitGroup.HEAD;
-    recordKill(stats, headshot, now);
-    showPoints(slot(), applyPoints(stats, killPoints({ headshot, reaction: lastReaction, streak: stats.streak })), headshot ? "HEADSHOT" : "KILL", now);
-    lastReaction = undefined;
+    lastActionAt = Instance.GetGameTime();
+    recordKill(stats, headshot, runTime);
+    unsaved.kills++;
+    showPoints(slot(), applyPoints(stats, killPoints({ headshot, reaction, streak: stats.streak })), headshot ? "HEADSHOT" : "KILL", lastActionAt);
 });
 Instance.OnGunFire(({ weapon }) => {
     if (!finished && trainee && weapon.GetOwner() === traineePawn()) {
-        recordShot(stats, Instance.GetGameTime());
+        lastActionAt = Instance.GetGameTime();
+        recordShot(stats, runTime);
         chargeShot(stats);
     }
 });
@@ -350,13 +393,14 @@ Instance.OnBulletImpact(({ weapon, position }) => {
     // A bullet that goes through something reports every surface; the first one is where it was aimed.
     if (finished || !pawn || weapon.GetOwner() !== pawn || stats.shotLanded || stats.impactSeen) return;
     stats.impactSeen = true;
-    const targets = [...liveTargets()].filter(([s]) => isSighted(s)).map(([, bot]) => ({ head: bot.GetEyePosition(), feet: bot.GetAbsOrigin(), velocity: bot.GetAbsVelocity() }));
+    const targets = [...liveTargets()].map(([s, bot]) => ({ head: bot.GetEyePosition(), feet: bot.GetAbsOrigin(), velocity: bot.GetAbsVelocity(), isHidden: !isSighted(s) }));
     stats.missCause = classifyMiss({ eye: pawn.GetEyePosition(), impact: position, targets, headOnly: settings.headshot });
 });
 
 Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
     if (player !== trainee || !isLayout(layout)) return;
     if (buttonId.startsWith("tab__")) return showPage(slot(), buttonId.slice(5));
+    if (buttonId.startsWith("day__")) return drawDay(slot(), activity, Number(buttonId.slice(5)));
     if (buttonId.startsWith("hex__")) return pressHexKey(buttonId.slice(5));
     if (buttonId === "menu_close") return toggleMenu(false);
     if (buttonId === "menu_start" || buttonId === "results_again") {
@@ -382,24 +426,27 @@ Console.RegisterCheatCommand("arena_click", (args) => {
     const next = applyButton(settings, args.trim());
     if (next) changeSettings(next);
     else if (args.trim().startsWith("hex__")) pressHexKey(args.trim().slice(5));
+    else if (args.trim().startsWith("day__")) drawDay(slot(), activity, Number(args.trim().slice(5)));
     else if (args.trim().startsWith("tab__")) showPage(slot(), args.trim().slice(5));
     else if (args.trim() === "menu") toggleMenu(!isMenuOpen(slot()));
     else if (args.trim() === "start") { toggleMenu(false); startRun(); }
 });
 /** `arena_sandbox 1` before an automated run and `0` after it: the settings and records of the player come back untouched. */
 Console.RegisterCheatCommand("arena_sandbox", (args) => {
-    if (args.trim() === "1") sandboxed ??= JSON.stringify({ settings, bests, history });
-    else if (sandboxed) {
+    if (args.trim() === "1") {
+        savePlay();
+        sandboxed ??= JSON.stringify({ settings, bests, history, activity });
+    } else if (sandboxed) {
         const original = JSON.parse(sandboxed);
         sandboxed = undefined;
         changeSettings(sanitize(original.settings));
-        ({ bests, history } = original);
+        ({ bests, history, activity } = original);
+        unsaved = { seconds: 0, kills: 0 };
         startRun();
         save();
         toggleMenu(true);
     }
 });
 Console.RegisterCheatCommand("arena_status", () => {
-    const now = Instance.GetGameTime();
-    Console.Log(`[arena] ${JSON.stringify({ settings, stats: summarize(stats, now), clock: formatTime(clock(now)), finished, sighted: [...liveTargets()].filter(([s]) => isSighted(s)).map(([s, p]) => [s, ...Object.values(p.GetEyePosition()).map((v) => Math.round(v * 10) / 10)]), view: traineePawn()?.GetEyeAngles(), eye: traineePawn()?.GetEyePosition(), bots: botPositions().map((p) => [Math.round(p.x), Math.round(p.y), Math.round(p.z)]) })}`);
+    Console.Log(`[arena] ${JSON.stringify({ settings, stats: summarize(stats, runTime), clock: formatTime(clock()), finished, sighted: [...liveTargets()].filter(([s]) => isSighted(s)).map(([s, p]) => [s, ...Object.values(p.GetEyePosition()).map((v) => Math.round(v * 10) / 10)]), view: traineePawn()?.GetEyeAngles(), eye: traineePawn()?.GetEyePosition(), bots: botPositions().map((p) => [Math.round(p.x), Math.round(p.y), Math.round(p.z)]) })}`);
 });

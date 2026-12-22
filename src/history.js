@@ -24,10 +24,10 @@ export function chart(runs = []) {
     return [...Array(CHART_BARS - bars.length).fill(0), ...bars];
 }
 
-/** Averages over the runs that have a value; a run without any reaction sample does not drag the mean down. */
+/** A reaction of 0 means that the run had no sample, so it is left out. Every other 0 is a real result. */
 export function averageRuns(runs = []) {
     const mean = (key) => {
-        const values = runs.map((r) => r[key]).filter(Boolean);
+        const values = runs.map((r) => r[key]).filter((v) => v || key !== "reaction");
         return values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : 0;
     };
     return { runs: runs.length, best: Math.max(0, ...runs.map((r) => r.kpm)), kpm: mean("kpm"), headshots: mean("headshots"), accuracy: mean("accuracy"), reaction: mean("reaction") };
