@@ -44,6 +44,7 @@ export const KNIVES = [
 export const ATMOSPHERES = [
     { id: "day", label: "Day", map: "aim_reflex_modern" },
     { id: "sakura", label: "Sakura", map: "aim_reflex_sakura" },
+    { id: "night", label: "Night", map: "aim_reflex_night" },
 ];
 
 export const CHOICES = {

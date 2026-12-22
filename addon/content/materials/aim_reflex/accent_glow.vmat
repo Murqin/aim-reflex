@@ -1,0 +1,22 @@
+Layer0
+{
+	shader "csgo_complex.vfx"
+
+	F_SELF_ILLUM 1
+	TextureColor "[1.000000 0.360000 0.060000 0.000000]"
+	TextureNormal "materials/default/default_normal.tga"
+	TextureRoughness "[0.900000 0.900000 0.900000 0.000000]"
+	TextureAmbientOcclusion "materials/default/default_ao.tga"
+	TextureSelfIllumMask "[1.000000 1.000000 1.000000 0.000000]"
+	g_flSelfIllumAlbedoFactor "1.000"
+	g_flSelfIllumBrightness "1.8"
+	g_flSelfIllumScale "1.000"
+	g_vSelfIllumTint "[1.000000 1.000000 1.000000 0.000000]"
+	g_flMetalness "0.000"
+	g_bFogEnabled "0"
+
+	SystemAttributes
+	{
+		PhysicsSurfaceProperties "glass"
+	}
+}

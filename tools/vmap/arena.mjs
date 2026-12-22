@@ -23,6 +23,7 @@ const M = {
     roomLit: mat("aim_reflex/room_lit", 64),
     curtain: mat("aim_reflex/curtain", 64),
     warm: mat("aim_reflex/light_warm", 64),
+    bulb: mat("aim_reflex/bulb", 64),
     accent: mat("aim_reflex/light_accent", 64),
     clip: mat("tools/toolsplayerclip", 64),
 };
@@ -58,6 +59,18 @@ export const THEMES = {
         backdropDistance: 460,
         petals: true,
     },
+    night: {
+        materials: { accent: mat("aim_reflex/accent_glow", 64) },
+        sky: "materials/skybox/sky_rain_night_01.vmat",
+        skyYaw: 0,
+        sun: { angles: [52, 150, 0], color: "150 182 255", brightness: "0.35" },
+        ambient: { color: "96 128 210", intensity: "0.35" },
+        trees: ["olive_tree_01", "olive_tree_02", "olive_tree_03", "olive_tree_01b"].map((t) => ({ model: `props/de_dust/hr_dust/foliage/${t}` })),
+        backdrop: ["a", "b", "c"].map((t) => ({ model: `foliage/trees/cypress_02/cypress02_large_${t}`, scale: 1.65 })),
+        backdropDistance: 170,
+        petals: false,
+        isNight: true,
+    },
 };
 
 export const mapName = (theme) => ATMOSPHERES.find((a) => a.id === theme).map;
@@ -80,9 +93,9 @@ const turn = (faces, side) => faces.map((f) => ({
 }));
 
 /** Window drawn in front of the wall, so the wall stays one piece and bakes without seams. `variant` (0 to 6) sets the curtains and lights. */
-function windowBay(add, x, variant) {
+function windowBay(add, x, variant, isNight) {
     const w = 42, z0 = 284, z1 = 404, y = COURT;
-    add(box([x - w, y - 1, z0], [x + w, y, z1], { all: variant % 3 === 1 ? M.roomLit : M.room, north: null }));
+    add(box([x - w, y - 1, z0], [x + w, y, z1], { all: (isNight ? variant % 7 < 4 : variant % 3 === 1) ? M.roomLit : M.room, north: null }));
 
     const drawn = [[12, 20], [22, 12], [34, 34], [14, 14], [28, 10], [10, 26], [18, 18]][variant];
     drawn.forEach((width, k) => {
@@ -109,7 +122,7 @@ function windowBay(add, x, variant) {
 }
 
 /** One side of the courtyard. Spans run from -outer to +inner so four rotated copies tile the corners without overlap. */
-function facade(side, isJapanese) {
+function facade(side, { isJapanese, isNight }) {
     const parts = [];
     const add = (faces, options) => parts.push({ faces, options });
 
@@ -177,7 +190,7 @@ function facade(side, isJapanese) {
     add(box([-COURT - 48, COURT - 8, 232], [COURT - 8, COURT, 246], { all: M.concrete, north: null }));
     add(box([-COURT - 48, COURT - 18, 440], [COURT - 18, COURT + 48, 456], { all: M.concrete, north: null, top: null }));
     add(box([-COURT - 48, COURT - 22, 456], [COURT - 22, COURT + 48, 462], M.dark));
-    WINDOW_X.forEach((x, i) => windowBay(add, x, (i * 5 + side * 3) % 7));
+    WINDOW_X.forEach((x, i) => windowBay(add, x, (i * 5 + side * 3) % 7, isNight));
     return parts;
 }
 
@@ -348,6 +361,43 @@ function porticoLights() {
     }));
 }
 
+/** Festoon lights over the court. They hang above every line of fire and light the bots evenly from all sides. */
+function festoons() {
+    const parts = [], lights = [], span = COURT - 10, top = 400, sag = 74;
+    const height = (t) => top - sag * (1 - (2 * t - 1) ** 2);
+    for (const side of [0, 1]) for (const offset of [-560, -190, 190, 560]) {
+        const faces = [], bulbs = [], steps = 28, z0 = side * 9;
+        const at = (k) => [-span + (2 * span * k) / steps, offset, height(k / steps) + z0];
+        for (let k = 0; k < steps; k++) {
+            const [xa, y, za] = at(k), [xb, , zb] = at(k + 1), w = 0.7;
+            faces.push({ points: [[xa, y - w, za], [xb, y - w, zb], [xb, y, zb + w], [xa, y, za + w]], ...M.dark }, { points: [[xb, y + w, zb], [xa, y + w, za], [xa, y, za + w], [xb, y, zb + w]], ...M.dark }, { points: [[xa, y + w, za], [xb, y + w, zb], [xb, y - w, zb], [xa, y - w, za]], ...M.dark });
+            if (k) bulbs.push(prism(6, 1.3, za - 5, za, M.dark, [xa, y]), prism(8, 3.2, za - 12, za - 5, M.bulb, [xa, y]));
+        }
+        for (const f of [faces, ...bulbs]) parts.push(mesh(turn(f, side), { castShadows: false, physics: "none" }));
+    }
+    for (const x of [-560, -190, 190, 560]) for (const y of [-560, -190, 190, 560])
+        lights.push(entity("light_omni2", {
+            origin: [x, y, 318], enabled: 1, directlight: 1, brightness_units: 1, brightness_lumens: 3400, colormode: 0, color: "255 196 128", range: 900, skirt: "0.1",
+            shape: 0, size_params: "14 0 0", outer_angle: 180, inner_angle: 180, castshadows: 1, bouncelight: 1, bouncescale: "1.0",
+        }));
+    return [...parts, ...lights];
+}
+
+/** Warm uplights in the planters and a glowing thread along the warning line. */
+function nightGlow() {
+    return [0, 1, 2, 3].flatMap((side) => {
+        const p = rotate({ x: 640, y: 640 }, side), w = WARNING_LINE;
+        return [
+            mesh(turn(box([-w - 1.5, w - 1.5, 0], [w - 1.5, w + 1.5, 0.9], { all: M.accent, bottom: null }), side), { castShadows: false }),
+            mesh(prism(8, 4, 24, 28, M.bulb, [p.x, p.y])),
+            entity("light_omni2", {
+                origin: [p.x, p.y, 40], enabled: 1, directlight: 1, brightness_units: 1, brightness_lumens: 1300, colormode: 0, color: "255 176 104", range: 340, skirt: "0.1",
+                shape: 0, size_params: "4 0 0", outer_angle: 180, inner_angle: 180, castshadows: 1, bouncelight: 1, bouncescale: "1.0",
+            }),
+        ];
+    });
+}
+
 /** Lights up the passages, so a bot is a readable silhouette from the moment it appears. */
 function portalLights() {
     return [0, 1, 2, 3].flatMap((side) => BAY_X.map((x) => {
@@ -372,7 +422,7 @@ function spawns() {
 export function buildArena(theme = "day") {
     const look = THEMES[theme];
     Object.assign(M, look.materials);
-    const parts = [...court(), ...[0, 1, 2, 3].flatMap((side) => facade(side, look.isJapanese).map((p) => ({ ...p, faces: turn(p.faces, side) })))];
+    const parts = [...court(), ...[0, 1, 2, 3].flatMap((side) => facade(side, look).map((p) => ({ ...p, faces: turn(p.faces, side) })))];
     return mapDocument([
         ...parts.map((p) => mesh(p.faces, p.options)),
         ...platformClip(),
@@ -382,6 +432,7 @@ export function buildArena(theme = "day") {
         ...greenery(look),
         ...porticoLights(),
         ...portalLights(),
+        ...(look.isNight ? [...festoons(), ...nightGlow()] : []),
         ...spawns(),
         ...lighting(look),
         entity("info_map_parameters", { origin: [0, 0, 64], buying: 3, bombradius: 500, petpopulation: 0, botmaxvisiondistance: -1 }),
