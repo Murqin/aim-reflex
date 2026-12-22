@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createStats, recordShot, recordHit, recordKill, breakStreak, summarize, formatTime } from "../src/stats.js";
 import { DEFAULTS, CHOICES, TOGGLES, BOTS, sanitize, applyButton, bestKey } from "../src/settings.js";
-import { BAYS, COVERS, COLUMNS, GATES, COURT, COVER, PLANTER, BREACH_RADIUS } from "../src/layout.js";
+import { BAYS, COVERS, COLUMNS, GATES, COURT, COVER, PLANTER, BREACH_RADIUS, WARNING_LINE } from "../src/layout.js";
 import { BEHAVIORS, createBehavior } from "../src/behaviors.js";
 import { layoutXml } from "../tools/ui.mjs";
 import { bundle } from "../tools/bundle.mjs";
@@ -52,6 +52,13 @@ test("every button in the menu is understood by the script", () => {
     assert.equal(options.length, Object.values(CHOICES).flat().length + TOGGLES.length + 2);
     for (const id of options) assert.ok(applyButton(DEFAULTS, id), id);
     assert.equal(applyButton(DEFAULTS, "set__weapon__nope"), undefined);
+});
+
+test("a rushing bot warns before it reaches the player", () => {
+    const bot = createBehavior("rush", { sector: "front", isRaised: () => true, isTaken: () => false });
+    assert.equal(bot.step({ x: 0, y: WARNING_LINE + 5 }, 0).danger, 0);
+    assert.equal(bot.step({ x: 0, y: WARNING_LINE - 40 }, 0).danger, 0.5);
+    assert.equal(bot.step({ x: 0, y: BREACH_RADIUS - 1 }, 0).breached, true);
 });
 
 test("personal bests are separated by difficulty", () => {

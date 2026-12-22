@@ -7,6 +7,8 @@ export const WALL = 1056;
 export const PLATFORM = { radius: 136, height: 48, clip: 116, lip: 0.5 };
 /** Bots that get this close to the centre have reached the player. */
 export const BREACH_RADIUS = 225;
+/** Half-width of the square drawn on the floor. A rushing bot that crosses it turns orange: the last chance to shoot it. */
+export const WARNING_LINE = 364;
 
 export const COVER = { width: 112, depth: 32, height: 84 };
 export const COLUMN_X = [-640, -384, -128, 128, 384, 640];

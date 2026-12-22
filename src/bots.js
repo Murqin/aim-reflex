@@ -5,9 +5,13 @@ import { choice } from "./settings.js";
 
 const ACCELERATION = 2200;
 const RESPAWN_DELAY = 0.45;
+const VANISH_TIME = 0.4;
+const WARNING_COLOR = { r: 255, g: 138, b: 43 };
+const PLAIN_COLOR = { r: 255, g: 255, b: 255, a: 255 };
+const blend = (from, to, t) => ({ r: Math.round(from.r + (to.r - from.r) * t), g: Math.round(from.g + (to.g - from.g) * t), b: Math.round(from.b + (to.b - from.b) * t), a: 255 });
 const BOT_WEAPON = "weapon_ak47";
 
-/** @type {Map<number, { behavior: any, velocity: {x: number, y: number}, progressAt: number, last: {x: number, y: number}, respawnAt?: number }>} */
+/** @type {Map<number, { behavior: any, velocity: {x: number, y: number}, progressAt: number, last: {x: number, y: number}, respawnAt?: number, vanishAt?: number }>} */
 const brains = new Map();
 
 export const botControllers = () => Instance.GetAllPlayerControllers().filter((c) => c.IsConnected() && c.IsBot());
@@ -18,6 +22,12 @@ export function setBotCount(count) {
 
 export const botPositions = () =>
     botControllers().map((c) => c.GetPlayerPawn()).filter((p) => p?.IsAlive()).map((p) => p.GetAbsOrigin());
+
+/** The gun is a separate entity and would otherwise stay behind, floating, while its owner fades. */
+function paint(pawn, color) {
+    pawn.SetColor(color);
+    pawn.GetActiveWeapon()?.SetColor(color);
+}
 
 function deploy(controller, settings, now) {
     const pawn = controller.GetPlayerPawn();
@@ -31,6 +41,7 @@ function deploy(controller, settings, now) {
     });
     pawn.DestroyWeapons();
     pawn.GiveNamedItem(BOT_WEAPON, true);
+    paint(pawn, PLAIN_COLOR);
     pawn.SetHealth(100);
     pawn.SetArmor(settings.armor ? 100 : 0);
     pawn.SetHasHelmet(settings.armor);
@@ -47,6 +58,9 @@ export function redeployBots(settings, now) {
 export function onBotKilled(controller, now) {
     brains.set(controller.GetPlayerSlot(), { behavior: undefined, velocity: { x: 0, y: 0 }, progressAt: now, last: { x: 0, y: 0 }, respawnAt: now + RESPAWN_DELAY });
 }
+
+/** A bot that already reached the player is gone; hitting its fading body must not count. */
+export const isVanishing = (controller) => brains.get(controller.GetPlayerSlot())?.vanishAt !== undefined;
 
 export const forgetBot = (slot) => brains.delete(slot);
 
@@ -66,13 +80,22 @@ export function updateBots(settings, now, dt, onBreach) {
             continue;
         }
 
+        if (brain.vanishAt !== undefined) {
+            const left = (brain.vanishAt - now) / VANISH_TIME;
+            if (left <= 0) deploy(controller, settings, now);
+            else paint(pawn, { ...WARNING_COLOR, a: Math.round(255 * left) });
+            continue;
+        }
+
         const position = pawn.GetAbsOrigin();
         const goal = brain.behavior.step(position, now);
         if (goal.breached) {
             onBreach();
-            deploy(controller, settings, now);
+            brain.vanishAt = now + VANISH_TIME;
             continue;
         }
+        // Tinted rather than outlined: Glow() has no visible effect on player models.
+        if (goal.danger) paint(pawn, blend(PLAIN_COLOR, WARNING_COLOR, goal.danger));
 
         let wanted = { x: 0, y: 0 };
         if (!goal.stop) {

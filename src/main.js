@@ -2,7 +2,7 @@ import { Instance, Console, CSDamageTypes, CSHitGroup, CSInputs, CSPlayerPawn } 
 import { PLATFORM } from "./layout.js";
 import { sanitize, applyButton, bestKey, choice } from "./settings.js";
 import { createStats, recordShot, recordHit, recordKill, breakStreak, summarize, formatTime } from "./stats.js";
-import { setBotCount, updateBots, redeployBots, onBotKilled, forgetBot, botPositions } from "./bots.js";
+import { setBotCount, updateBots, redeployBots, onBotKilled, isVanishing, forgetBot, botPositions } from "./bots.js";
 import { setPlatform, standingHeight, lowestHeight } from "./platform.js";
 import { setCovers, updateCovers } from "./covers.js";
 import { isLayout, forgetScreen, showMenu, showResults, isMenuOpen, isResultsOpen, drawSettings, drawStats, drawResults } from "./ui.js";
@@ -188,7 +188,7 @@ Instance.OnPlayerReset(({ player }) => {
 });
 
 Instance.OnModifyPlayerDamage(({ player, attacker }) => {
-    if (!isBotPawn(player)) return { abort: true };
+    if (!isBotPawn(player) || isVanishing(player.GetOriginalPlayerController())) return { abort: true };
     // Falls, crushing covers and stray bot fire must never kill a bot: that is what spammed the chat in the old map.
     if (!(attacker instanceof CSPlayerPawn) || isBotPawn(attacker)) return { abort: true };
 });

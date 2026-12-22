@@ -1,4 +1,4 @@
-import { BAYS, COLUMNS, COVER, COVERS, GATES, BREACH_RADIUS } from "./layout.js";
+import { BAYS, COLUMNS, COVER, COVERS, GATES, BREACH_RADIUS, WARNING_LINE } from "./layout.js";
 
 const between = (a, b) => a + Math.random() * (b - a);
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
@@ -14,6 +14,7 @@ const nearest = (list, p) => list.reduce((best, q) => (distance(q, p) < distance
 /*
  * A behaviour is { spawn, step }. `step(position, now)` returns the point to walk to, or
  * { stop: true } to stand still, or { breached: true } once the bot has reached the player.
+ * `danger` (0 to 1) on a point tells how close the bot is to getting away.
  * To add a new movement mode, add a factory here and an entry in settings.js.
  */
 
@@ -26,7 +27,7 @@ function rush(world) {
         step(position) {
             if (Math.hypot(position.x, position.y) < BREACH_RADIUS) return { breached: true };
             if (route.length > 1 && distance(position, route[0]) < 28) route.shift();
-            return route[0];
+            return { ...route[0], danger: Math.min(1, Math.max(0, (WARNING_LINE - Math.max(Math.abs(position.x), Math.abs(position.y))) / 80)) };
         },
     };
 }

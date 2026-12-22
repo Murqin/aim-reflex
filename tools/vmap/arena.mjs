@@ -1,6 +1,6 @@
 import { mesh, entity, mapDocument } from "./world.mjs";
 import { box, prism, mat } from "./shapes.mjs";
-import { COURT, WALL, PLATFORM, COVER, COVERS, COLUMN_X, COLUMN_Y, PLANTER, rotate } from "../../src/layout.js";
+import { COURT, WALL, PLATFORM, COVER, COVERS, COLUMN_X, COLUMN_Y, PLANTER, WARNING_LINE, rotate } from "../../src/layout.js";
 import { BOTS } from "../../src/settings.js";
 
 const M = {
@@ -106,9 +106,9 @@ function court() {
     for (const side of [0, 1, 2, 3]) {
         const at = (faces, options) => add(turn(faces, side), options);
         // Thin raised strips stand in for flush inlays: no coplanar faces to fight over.
-        at(box([-372, 356, 0], [356, 372, 0.5], { all: M.inlay, bottom: null }));
+        at(box([-WARNING_LINE - 8, WARNING_LINE - 8, 0], [WARNING_LINE - 8, WARNING_LINE + 8, 0.5], { all: M.inlay, bottom: null }));
         at(box([-COURT, COURT - 20, 0], [COURT - 20, COURT, 0.5], { all: M.inlay, bottom: null }));
-        at(box([-6, 190, 0], [6, 356, 0.5], { all: M.bronze, bottom: null }));
+        at(box([-6, 190, 0], [6, WARNING_LINE - 8, 0.5], { all: M.bronze, bottom: null }));
 
         // Corner planter with a bench wrapped around its inner corner
         const { inner: p, outer: q } = PLANTER;
