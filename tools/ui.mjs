@@ -13,6 +13,7 @@ const stat = (name, label, suffix = "") =>
 export function layoutXml() {
     const rows = Object.keys(CHOICES).filter((k) => k !== "weapon").map((k) => row(TITLES[k], options(k, "Segment")));
     const bots = `${button("bots__less", "-", "Segment Step")}<Panel id="bots_value" class="Counter"><Label text="{s:bots}" /></Panel>${button("bots__more", "+", "Segment Step")}`;
+    const knife = `${button("knife__previous", "&lt;", "Segment Step")}<Panel id="knife_value" class="Counter KnifeName"><Label text="{s:knife}" /></Panel>${button("knife__next", "&gt;", "Segment Step")}`;
     const toggles = TOGGLES.map((k) => button(`toggle__${k}`, TOGGLE_LABELS[k], "Segment")).join("");
     return `<root>
 	<styles>
@@ -32,6 +33,7 @@ export function layoutXml() {
 				<Panel class="Columns">
 					<Panel class="WeaponColumn"><Label class="RowTitle" text="${TITLES.weapon}" /><Panel class="WeaponGrid">${options("weapon", "Segment Weapon")}</Panel></Panel>
 					<Panel class="OptionColumn">
+						${row("Knife", knife)}
 						${row("Bots", bots)}
 						${rows.join("\n\t\t\t\t\t\t")}
 						${row("Rules", toggles)}

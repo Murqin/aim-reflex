@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createStats, recordShot, recordHit, recordKill, breakStreak, summarize, formatTime } from "../src/stats.js";
-import { DEFAULTS, CHOICES, TOGGLES, BOTS, sanitize, applyButton, bestKey } from "../src/settings.js";
+import { DEFAULTS, CHOICES, KNIVES, TOGGLES, BOTS, sanitize, applyButton, bestKey } from "../src/settings.js";
 import { BAYS, COVERS, COLUMNS, GATES, COURT, COVER, PLANTER, BREACH_RADIUS, WARNING_LINE } from "../src/layout.js";
 import { BEHAVIORS, createBehavior } from "../src/behaviors.js";
 import { layoutXml } from "../tools/ui.mjs";
@@ -49,7 +49,7 @@ test("every button in the menu is understood by the script", () => {
     const ids = [...layoutXml().matchAll(/<Button id="([^"]+)"/g)].map((m) => m[1]);
     assert.equal(new Set(ids).size, ids.length);
     const options = ids.filter((id) => !/^(menu|results)_/.test(id));
-    assert.equal(options.length, Object.values(CHOICES).flat().length + TOGGLES.length + 2);
+    assert.equal(options.length, Object.values(CHOICES).flat().length + TOGGLES.length + 4);
     for (const id of options) assert.ok(applyButton(DEFAULTS, id), id);
     assert.equal(applyButton(DEFAULTS, "set__weapon__nope"), undefined);
 });
@@ -59,6 +59,16 @@ test("a rushing bot warns before it reaches the player", () => {
     assert.equal(bot.step({ x: 0, y: WARNING_LINE + 5 }, 0).danger, 0);
     assert.equal(bot.step({ x: 0, y: WARNING_LINE - 40 }, 0).danger, 0.5);
     assert.equal(bot.step({ x: 0, y: BREACH_RADIUS - 1 }, 0).breached, true);
+});
+
+test("the knife stepper walks through every knife and wraps around", () => {
+    const seen = new Set();
+    let s = DEFAULTS;
+    for (const _ of KNIVES) seen.add((s = applyButton(s, "knife__next")).knife);
+    assert.equal(seen.size, KNIVES.length);
+    assert.equal(s.knife, DEFAULTS.knife);
+    assert.equal(applyButton(DEFAULTS, "knife__previous").knife, KNIVES.at(-1).id);
+    assert.equal(bestKey(DEFAULTS), bestKey({ ...DEFAULTS, knife: "karambit" }));
 });
 
 test("personal bests are separated by difficulty", () => {

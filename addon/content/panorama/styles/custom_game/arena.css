@@ -312,3 +312,11 @@
 .ResultCard .Ghost {
     width: fill-parent-flow(1);
 }
+
+.KnifeName {
+    width: 210px;
+}
+
+.KnifeName Label {
+    font-size: 21px;
+}

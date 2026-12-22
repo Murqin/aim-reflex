@@ -1,5 +1,5 @@
 import { Entities, CustomHudLayout } from "cs_script/point_script";
-import { CHOICES, TOGGLES } from "./settings.js";
+import { CHOICES, TOGGLES, knife } from "./settings.js";
 import { formatTime } from "./stats.js";
 
 let layout;
@@ -57,6 +57,7 @@ export function drawSettings(slot, settings) {
     for (const [key, options] of Object.entries(CHOICES))
         for (const o of options) setClass(slot, `set__${key}__${o.id}`, "Selected", settings[key] === o.id);
     for (const key of TOGGLES) setClass(slot, `toggle__${key}`, "Selected", settings[key]);
+    setText(slot, "knife_value", "knife", knife(settings).label);
     setText(slot, "bots_value", "bots", settings.bots);
     setClass(slot, "stats", "Minimal", settings.hud === "minimal");
     setClass(slot, "stats", "Hidden", settings.hud === "off");

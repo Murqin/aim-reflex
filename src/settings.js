@@ -15,6 +15,31 @@ export const WEAPONS = [
     { id: "mac10", label: "MAC-10", item: "weapon_mac10" },
 ];
 
+/** `definition` is the item number in items_game.txt. "own" has none: it stays the knife from the loadout of the player. */
+export const KNIVES = [
+    { id: "own", label: "My knife" },
+    { id: "bayonet", label: "Bayonet", definition: 500 },
+    { id: "bowie", label: "Bowie", definition: 514 },
+    { id: "butterfly", label: "Butterfly", definition: 515 },
+    { id: "classic", label: "Classic", definition: 503 },
+    { id: "falchion", label: "Falchion", definition: 512 },
+    { id: "flip", label: "Flip", definition: 505 },
+    { id: "gut", label: "Gut", definition: 506 },
+    { id: "huntsman", label: "Huntsman", definition: 509 },
+    { id: "karambit", label: "Karambit", definition: 507 },
+    { id: "kukri", label: "Kukri", definition: 526 },
+    { id: "m9", label: "M9 Bayonet", definition: 508 },
+    { id: "navaja", label: "Navaja", definition: 520 },
+    { id: "nomad", label: "Nomad", definition: 521 },
+    { id: "paracord", label: "Paracord", definition: 517 },
+    { id: "daggers", label: "Shadow Daggers", definition: 516 },
+    { id: "skeleton", label: "Skeleton", definition: 525 },
+    { id: "stiletto", label: "Stiletto", definition: 522 },
+    { id: "survival", label: "Survival", definition: 518 },
+    { id: "talon", label: "Talon", definition: 523 },
+    { id: "ursus", label: "Ursus", definition: 519 },
+];
+
 export const CHOICES = {
     weapon: WEAPONS,
     movement: [
@@ -58,16 +83,18 @@ export const TOGGLES = ["armor", "headshot", "noreload"];
 export const BOTS = { min: 1, max: 10 };
 
 export const DEFAULTS = {
-    weapon: "ak47", movement: "mixed", speed: "normal", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full",
+    weapon: "ak47", knife: "own", movement: "mixed", speed: "normal", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full",
     armor: true, headshot: false, noreload: false, bots: 6,
 };
 
+export const knife = (settings) => KNIVES.find((k) => k.id === settings.knife);
 export const choice = (settings, key) => CHOICES[key].find((o) => o.id === settings[key]);
 
 /** Saved data can predate the current option list, so every field is checked before use. */
 export function sanitize(raw) {
     const out = { ...DEFAULTS };
     for (const key of Object.keys(CHOICES)) if (CHOICES[key].some((o) => o.id === raw?.[key])) out[key] = raw[key];
+    if (KNIVES.some((k) => k.id === raw?.knife)) out.knife = raw.knife;
     for (const key of TOGGLES) if (typeof raw?.[key] === "boolean") out[key] = raw[key];
     if (Number.isInteger(raw?.bots)) out.bots = Math.min(BOTS.max, Math.max(BOTS.min, raw.bots));
     return out;
@@ -79,8 +106,15 @@ export function applyButton(settings, buttonId) {
     if (kind === "set" && CHOICES[key]?.some((o) => o.id === value)) return { ...settings, [key]: value };
     if (kind === "toggle" && TOGGLES.includes(key)) return { ...settings, [key]: !settings[key] };
     if (kind === "bots") return sanitize({ ...settings, bots: settings.bots + (key === "more" ? 1 : -1) });
+    if (kind === "knife") {
+        const index = KNIVES.indexOf(knife(settings)) + (key === "next" ? 1 : -1);
+        return { ...settings, knife: KNIVES[(index + KNIVES.length) % KNIVES.length].id };
+    }
     return undefined;
 }
+
+/** Options that only change how things look; switching them must not restart a run. */
+export const COSMETIC = ["hud", "knife"];
 
 /** Personal bests are only comparable between runs with the same difficulty. */
 export const bestKey = (s) =>

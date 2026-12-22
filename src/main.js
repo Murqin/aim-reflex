@@ -1,6 +1,6 @@
-import { Instance, Console, CSDamageTypes, CSHitGroup, CSInputs, CSPlayerPawn } from "cs_script/point_script";
+import { Instance, Console, CSDamageTypes, CSGearSlot, CSHitGroup, CSInputs, CSPlayerPawn } from "cs_script/point_script";
 import { PLATFORM } from "./layout.js";
-import { sanitize, applyButton, bestKey, choice } from "./settings.js";
+import { sanitize, applyButton, bestKey, choice, knife, COSMETIC } from "./settings.js";
 import { createStats, recordShot, recordHit, recordKill, breakStreak, summarize, formatTime } from "./stats.js";
 import { setBotCount, updateBots, redeployBots, onBotKilled, isVanishing, forgetBot, botPositions } from "./bots.js";
 import { setPlatform, standingHeight, lowestHeight } from "./platform.js";
@@ -44,14 +44,32 @@ const traineePawn = () => {
 const isBotPawn = (entity) => entity instanceof CSPlayerPawn && entity.GetOriginalPlayerController().IsBot();
 const slot = () => trainee.GetPlayerSlot();
 
+/** The engine refuses to hand out special knives by name, so a plain one is given and then converted. */
+function giveKnife(pawn) {
+    pawn.GiveNamedItem("weapon_knife");
+    const { definition } = knife(settings);
+    if (definition) pawn.FindWeaponBySlot(CSGearSlot.KNIFE)?.FireInput({ input: "ChangeSubclass", value: String(definition) });
+}
+
 function equip() {
     const pawn = traineePawn();
     if (!pawn?.IsAlive()) return;
     pawn.DestroyWeapons();
-    pawn.GiveNamedItem("weapon_knife");
+    giveKnife(pawn);
     pawn.GiveNamedItem(choice(settings, "weapon").item, true);
     pawn.SetArmor(100);
     pawn.SetHasHelmet(true);
+}
+
+/** Draws the new knife right away, so it can be seen while choosing. */
+function swapKnife() {
+    const pawn = traineePawn();
+    if (!pawn?.IsAlive()) return;
+    const old = pawn.FindWeaponBySlot(CSGearSlot.KNIFE);
+    if (old) pawn.DestroyWeapon(old);
+    giveKnife(pawn);
+    const drawn = pawn.FindWeaponBySlot(CSGearSlot.KNIFE);
+    if (drawn) pawn.SwitchToWeapon(drawn);
 }
 
 function placeOnPlatform(pawn) {
@@ -137,7 +155,8 @@ function changeSettings(next) {
     settings = next;
     save();
     drawSettings(slot(), settings);
-    if (previous.hud !== next.hud && Object.keys(next).every((k) => k === "hud" || next[k] === previous[k])) return;
+    if (previous.knife !== next.knife) swapKnife();
+    if (Object.keys(next).every((k) => COSMETIC.includes(k) || next[k] === previous[k])) return;
     applySettings();
     if (previous.covers !== next.covers) setCovers(next.covers);
     startRun();
