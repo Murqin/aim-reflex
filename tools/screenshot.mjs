@@ -3,7 +3,8 @@ import path from "node:path";
 import zlib from "node:zlib";
 
 const CS2 = process.env.CS2_PATH ?? "C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive";
-const DIR = `${CS2}/game/csgo_addons/aim_reflex_modern/screenshots`;
+/** The published map writes elsewhere than the local addon, hence the override. */
+const DIR = process.env.SHOT_DIR ?? `${CS2}/game/csgo_addons/aim_reflex_modern/screenshots`;
 const pending = () => (fs.existsSync(DIR) ? fs.readdirSync(DIR).filter((f) => f.endsWith(".tga")) : []);
 
 /** Call before issuing the engine command: leftovers would be mistaken for the new screenshot. */
