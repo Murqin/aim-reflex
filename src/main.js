@@ -1,6 +1,6 @@
 import { Instance, Console, Entities, CSDamageTypes, CSGearSlot, CSHitGroup, CSInputs, CSPlayerPawn } from "cs_script/point_script";
 import { PLATFORM } from "./layout.js";
-import { sanitize, applyButton, bestKey, choice, knife, COSMETIC, ATMOSPHERES } from "./settings.js";
+import { sanitize, applyButton, bestKey, choice, knife, COSMETIC, ATMOSPHERES, PAGES } from "./settings.js";
 import { createStats, recordShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "./stats.js";
 import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from "./score.js";
 import { setBotCount, updateBots, redeployBots, onBotKilled, isVanishing, forgetBot, botPositions, liveTargets } from "./bots.js";
@@ -9,7 +9,7 @@ import { addRun } from "./history.js";
 import { setPlatform, standingHeight, lowestHeight } from "./platform.js";
 import { updateEdge } from "./edge.js";
 import { setCovers, updateCovers } from "./covers.js";
-import { isLayout, forgetScreen, showMenu, showResults, isMenuOpen, isResultsOpen, drawSettings, drawStats, drawResults, drawHistory, showPoints, updatePoints } from "./ui.js";
+import { isLayout, forgetScreen, showMenu, showPage, showResults, isMenuOpen, isResultsOpen, drawSettings, drawStats, drawResults, drawHistory, showPoints, updatePoints } from "./ui.js";
 
 const TEAM_PLAYER = 3;
 const SERVER_RULES = {
@@ -238,6 +238,7 @@ function welcome(player) {
     trainee = player;
     forgetScreen(slot());
     drawSettings(slot(), settings);
+    showPage(slot(), PAGES[0]);
     toggleMenu(true);
 }
 
@@ -295,6 +296,7 @@ Instance.OnGunFire(({ weapon }) => {
 
 Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
     if (player !== trainee || !isLayout(layout)) return;
+    if (buttonId.startsWith("tab__")) return showPage(slot(), buttonId.slice(5));
     if (buttonId === "menu_close") return toggleMenu(false);
     if (buttonId === "menu_start" || buttonId === "results_again") {
         toggleMenu(false);
@@ -312,6 +314,7 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
 Console.RegisterCheatCommand("arena_click", (args) => {
     const next = applyButton(settings, args.trim());
     if (next) changeSettings(next);
+    else if (args.trim().startsWith("tab__")) showPage(slot(), args.trim().slice(5));
     else if (args.trim() === "menu") toggleMenu(!isMenuOpen(slot()));
     else if (args.trim() === "start") { toggleMenu(false); startRun(); }
 });

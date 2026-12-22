@@ -1,43 +1,43 @@
 // Single definition of every option. The menu markup is generated from it and the script validates against it.
 
 export const WEAPONS = [
-    { id: "ak47", label: "AK-47", item: "weapon_ak47" },
-    { id: "m4a1s", label: "M4A1-S", item: "weapon_m4a1_silencer" },
-    { id: "m4a4", label: "M4A4", item: "weapon_m4a1" },
-    { id: "awp", label: "AWP", item: "weapon_awp" },
-    { id: "galil", label: "Galil AR", item: "weapon_galilar" },
-    { id: "famas", label: "FAMAS", item: "weapon_famas" },
-    { id: "deagle", label: "Desert Eagle", item: "weapon_deagle" },
-    { id: "usps", label: "USP-S", item: "weapon_usp_silencer" },
-    { id: "glock", label: "Glock-18", item: "weapon_glock" },
-    { id: "p250", label: "P250", item: "weapon_p250" },
-    { id: "mp9", label: "MP9", item: "weapon_mp9" },
-    { id: "mac10", label: "MAC-10", item: "weapon_mac10" },
+    { id: "ak47", label: "AK-47", icon: "ak47", item: "weapon_ak47" },
+    { id: "m4a1s", label: "M4A1-S", icon: "m4a1_silencer", item: "weapon_m4a1_silencer" },
+    { id: "m4a4", label: "M4A4", icon: "m4a1", item: "weapon_m4a1" },
+    { id: "awp", label: "AWP", icon: "awp", item: "weapon_awp" },
+    { id: "galil", label: "Galil AR", icon: "galilar", item: "weapon_galilar" },
+    { id: "famas", label: "FAMAS", icon: "famas", item: "weapon_famas" },
+    { id: "deagle", label: "Desert Eagle", icon: "deagle", item: "weapon_deagle" },
+    { id: "usps", label: "USP-S", icon: "usp_silencer", item: "weapon_usp_silencer" },
+    { id: "glock", label: "Glock-18", icon: "glock", item: "weapon_glock" },
+    { id: "p250", label: "P250", icon: "p250", item: "weapon_p250" },
+    { id: "mp9", label: "MP9", icon: "mp9", item: "weapon_mp9" },
+    { id: "mac10", label: "MAC-10", icon: "mac10", item: "weapon_mac10" },
 ];
 
 /** `definition` is the item number in items_game.txt. "own" has none: it stays the knife from the loadout of the player. */
 export const KNIVES = [
-    { id: "own", label: "My knife" },
-    { id: "bayonet", label: "Bayonet", definition: 500 },
-    { id: "bowie", label: "Bowie", definition: 514 },
-    { id: "butterfly", label: "Butterfly", definition: 515 },
-    { id: "classic", label: "Classic", definition: 503 },
-    { id: "falchion", label: "Falchion", definition: 512 },
-    { id: "flip", label: "Flip", definition: 505 },
-    { id: "gut", label: "Gut", definition: 506 },
-    { id: "huntsman", label: "Huntsman", definition: 509 },
-    { id: "karambit", label: "Karambit", definition: 507 },
-    { id: "kukri", label: "Kukri", definition: 526 },
-    { id: "m9", label: "M9 Bayonet", definition: 508 },
-    { id: "navaja", label: "Navaja", definition: 520 },
-    { id: "nomad", label: "Nomad", definition: 521 },
-    { id: "paracord", label: "Paracord", definition: 517 },
-    { id: "daggers", label: "Shadow Daggers", definition: 516 },
-    { id: "skeleton", label: "Skeleton", definition: 525 },
-    { id: "stiletto", label: "Stiletto", definition: 522 },
-    { id: "survival", label: "Survival", definition: 518 },
-    { id: "talon", label: "Talon", definition: 523 },
-    { id: "ursus", label: "Ursus", definition: 519 },
+    { id: "own", label: "My knife", icon: "knife" },
+    { id: "bayonet", label: "Bayonet", icon: "bayonet", definition: 500 },
+    { id: "bowie", label: "Bowie", icon: "knife_survival_bowie", definition: 514 },
+    { id: "butterfly", label: "Butterfly", icon: "knife_butterfly", definition: 515 },
+    { id: "classic", label: "Classic", icon: "knife_css", definition: 503 },
+    { id: "falchion", label: "Falchion", icon: "knife_falchion", definition: 512 },
+    { id: "flip", label: "Flip", icon: "knife_flip", definition: 505 },
+    { id: "gut", label: "Gut", icon: "knife_gut", definition: 506 },
+    { id: "huntsman", label: "Huntsman", icon: "knife_tactical", definition: 509 },
+    { id: "karambit", label: "Karambit", icon: "knife_karambit", definition: 507 },
+    { id: "kukri", label: "Kukri", icon: "knife_kukri", definition: 526 },
+    { id: "m9", label: "M9 Bayonet", icon: "knife_m9_bayonet", definition: 508 },
+    { id: "navaja", label: "Navaja", icon: "knife_gypsy_jackknife", definition: 520 },
+    { id: "nomad", label: "Nomad", icon: "knife_outdoor", definition: 521 },
+    { id: "paracord", label: "Paracord", icon: "knife_cord", definition: 517 },
+    { id: "daggers", label: "Shadow Daggers", icon: "knife_push", definition: 516 },
+    { id: "skeleton", label: "Skeleton", icon: "knife_skeleton", definition: 525 },
+    { id: "stiletto", label: "Stiletto", icon: "knife_stiletto", definition: 522 },
+    { id: "survival", label: "Survival", icon: "knife_canis", definition: 518 },
+    { id: "talon", label: "Talon", icon: "knife_widowmaker", definition: 523 },
+    { id: "ursus", label: "Ursus", icon: "knife_ursus", definition: 519 },
 ];
 
 /** Each atmosphere is a map of its own because light and sky are baked into the file. */
@@ -51,10 +51,10 @@ export const CHOICES = {
     atmosphere: ATMOSPHERES,
     weapon: WEAPONS,
     movement: [
-        { id: "rush", label: "Rush" },
-        { id: "strafe", label: "Strafe" },
-        { id: "peek", label: "Peek" },
-        { id: "mixed", label: "Mixed" },
+        { id: "rush", label: "Rush", note: "Straight at you" },
+        { id: "strafe", label: "Strafe", note: "Side to side" },
+        { id: "peek", label: "Peek", note: "In and out of cover" },
+        { id: "mixed", label: "Mixed", note: "A bit of everything" },
     ],
     speed: [
         { id: "slow", label: "Slow", value: 150 },
@@ -62,35 +62,36 @@ export const CHOICES = {
         { id: "fast", label: "Fast", value: 250 },
     ],
     sector: [
-        { id: "front", label: "180°" },
-        { id: "full", label: "360°" },
+        { id: "front", label: "180°", note: "Only in front of you" },
+        { id: "full", label: "360°", note: "From every side" },
     ],
     platform: [
-        { id: "raised", label: "Raised" },
-        { id: "flat", label: "Flat" },
+        { id: "raised", label: "Raised", note: "You look down on them" },
+        { id: "flat", label: "Flat", note: "Same level as the bots" },
     ],
     covers: [
-        { id: "off", label: "Off" },
-        { id: "static", label: "Static" },
-        { id: "dynamic", label: "Dynamic" },
+        { id: "off", label: "Off", note: "Open court" },
+        { id: "static", label: "Static", note: "Always up" },
+        { id: "dynamic", label: "Dynamic", note: "Rise and drop" },
     ],
     goal: [
-        { id: "free", label: "Free play" },
-        { id: "time", label: "60 seconds", seconds: 60 },
-        { id: "kills", label: "100 kills", kills: 100 },
+        { id: "free", label: "Free play", note: "No limit, no pressure" },
+        { id: "time", label: "60 seconds", note: "Highest score wins", seconds: 60 },
+        { id: "kills", label: "100 kills", note: "Against the clock", kills: 100 },
     ],
     hud: [
-        { id: "full", label: "Full" },
-        { id: "minimal", label: "Minimal" },
-        { id: "off", label: "Off" },
+        { id: "full", label: "Full", note: "Every statistic" },
+        { id: "minimal", label: "Minimal", note: "Time, kills, accuracy" },
+        { id: "off", label: "Off", note: "Nothing but the game" },
     ],
     hitsound: [
-        { id: "on", label: "On" },
-        { id: "off", label: "Off" },
+        { id: "on", label: "On", note: "Tick on hit, knock on headshot" },
+        { id: "off", label: "Off", note: "Game sounds only" },
     ],
 };
 
 export const TOGGLES = ["armor", "headshot", "noreload"];
+export const PAGES = ["training", "arena", "loadout", "progress", "display"];
 // The engine seats at most ten players per team.
 export const BOTS = { min: 1, max: 10 };
 
@@ -118,10 +119,7 @@ export function applyButton(settings, buttonId) {
     if (kind === "set" && CHOICES[key]?.some((o) => o.id === value)) return { ...settings, [key]: value };
     if (kind === "toggle" && TOGGLES.includes(key)) return { ...settings, [key]: !settings[key] };
     if (kind === "bots") return sanitize({ ...settings, bots: settings.bots + (key === "more" ? 1 : -1) });
-    if (kind === "knife") {
-        const index = KNIVES.indexOf(knife(settings)) + (key === "next" ? 1 : -1);
-        return { ...settings, knife: KNIVES[(index + KNIVES.length) % KNIVES.length].id };
-    }
+    if (kind === "knife" && KNIVES.some((k) => k.id === key)) return { ...settings, knife: key };
     return undefined;
 }
 

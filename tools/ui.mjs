@@ -1,22 +1,31 @@
-import { CHOICES, TOGGLES } from "../src/settings.js";
+import { CHOICES, KNIVES, TOGGLES } from "../src/settings.js";
 import { CHART_BARS } from "../src/history.js";
 
-const TITLES = { atmosphere: "Atmosphere", weapon: "Weapon", movement: "Movement", speed: "Speed", sector: "Sector", platform: "Platform", covers: "Covers", goal: "Goal", hud: "HUD", hitsound: "Hit sound" };
-const TOGGLE_LABELS = { armor: "Armor + helmet", headshot: "Headshot only", noreload: "No reload" };
+const TOGGLE_CARDS = {
+    armor: ["Armor + helmet", "Bots take more hits"],
+    headshot: ["Headshot only", "Body shots do nothing"],
+    noreload: ["No reload", "The magazine never runs dry"],
+};
+const TABS = { training: "TRAINING", arena: "ARENA", loadout: "LOADOUT", progress: "PROGRESS", display: "DISPLAY" };
+const isSidearm = (w) => ["deagle", "usps", "glock", "p250"].includes(w.id), isSmg = (w) => ["mp9", "mac10"].includes(w.id);
 
 const button = (id, label, cls) => `<Button id="${id}" class="${cls}"><Label class="ButtonText" text="${label}" /></Button>`;
-const options = (key, cls) => CHOICES[key].map((o) => button(`set__${key}__${o.id}`, o.label, cls)).join("");
-const row = (title, body) => `<Panel class="Row"><Label class="RowTitle" text="${title}" /><Panel class="Segments">${body}</Panel></Panel>`;
+/** Option with a one-line explanation, so nobody has to guess what a word means. */
+const card = (id, label, note = "") => `<Button id="${id}" class="Option"><Label class="OptionLabel" text="${label}" /><Label class="OptionNote" text="${note}" /></Button>`;
+const cards = (key) => CHOICES[key].map((o) => card(`set__${key}__${o.id}`, o.label, o.note)).join("");
+const tile = (id, { label, icon }, cls) => `<Button id="${id}" class="Tile ${cls}"><Image class="TileIcon" src="s2r://panorama/images/icons/equipment/${icon}.vsvg" /><Label class="TileLabel" text="${label}" /></Button>`;
+const weapons = (list) => list.map((w) => tile(`set__weapon__${w.id}`, w, "WeaponTile")).join("");
+const section = (title, body, cls = "") => `<Panel class="Section ${cls}"><Label class="SectionTitle" text="${title}" /><Panel class="Items">${body}</Panel></Panel>`;
+const pair = (...sections) => `<Panel class="Pair">${sections.join("")}</Panel>`;
+const page = (name, ...body) => `<Panel id="page_${name}" class="Page">${body.join("\n\t\t\t\t\t\t")}</Panel>`;
 const stat = (name, label, suffix = "") =>
     `<Panel class="Stat Stat_${name}"><Label class="StatValue" text="{s:${name}}${suffix}" /><Label class="StatLabel" text="${label}" /></Panel>`;
 
-/** Generated from the option list so a new option or mode shows up in the menu without touching the layout. */
+/** Generated from the option list, so the menu can never offer something the script does not understand. */
 export function layoutXml() {
-    const rows = Object.keys(CHOICES).filter((k) => k !== "weapon").map((k) => row(TITLES[k], options(k, "Segment")));
-    const bots = `${button("bots__less", "-", "Segment Step")}<Panel id="bots_value" class="Counter"><Label text="{s:bots}" /></Panel>${button("bots__more", "+", "Segment Step")}`;
-    const knife = `${button("knife__previous", "&lt;", "Segment Step")}<Panel id="knife_value" class="Counter KnifeName"><Label text="{s:knife}" /></Panel>${button("knife__next", "&gt;", "Segment Step")}`;
+    const bots = `${button("bots__less", "-", "Step")}<Panel id="bots_value" class="Counter"><Label text="{s:bots}" /></Panel>${button("bots__more", "+", "Step")}`;
     const bars = Array.from({ length: CHART_BARS }, (_, i) => `<Panel id="bar_${i}" class="Bar" />`).join("");
-    const toggles = TOGGLES.map((k) => button(`toggle__${k}`, TOGGLE_LABELS[k], "Segment")).join("");
+    const pictures = CHOICES.atmosphere.map((a) => `<Button id="set__atmosphere__${a.id}" class="Picture"><Image class="PictureImage" src="file://{images}/custom_game/atmosphere_${a.id}.png" /><Label class="PictureLabel" text="${a.label}" /></Button>`).join("");
     return `<root>
 	<styles>
 		<include src="file://{resources}/styles/custom_game/arena.css" />
@@ -30,21 +39,37 @@ export function layoutXml() {
 
 		<Panel id="menu" class="Overlay" hittest="false">
 			<Panel class="Card MenuCard">
-				<Panel class="Header">
-					<Panel class="Titles"><Label class="Title" text="AIM REFLEX" /><Label class="Subtitle" text="Changes apply instantly" /></Panel>
+				<Panel class="Sidebar">
+					<Label class="Title" text="AIM REFLEX" />
+					<Panel class="Tabs">${Object.entries(TABS).map(([id, label]) => button(`tab__${id}`, label, "Tab")).join("")}</Panel>
+					<Panel id="summary" class="Summary"><Label class="SummaryWeapon" text="{s:weapon}" /><Label class="SummarySetup" text="{s:setup}" /></Panel>
+					${button("menu_start", "START", "Primary")}
 					${button("menu_close", "CLOSE", "Ghost")}
+					<Label class="Hint" text="Your USE key opens this menu" />
 				</Panel>
-				<Panel class="Columns">
-					<Panel class="WeaponColumn"><Label class="RowTitle" text="${TITLES.weapon}" /><Panel class="WeaponGrid">${options("weapon", "Segment Weapon")}</Panel>
-						<Panel id="history" class="History"><Panel class="Chart">${bars}</Panel><Label class="ChartText" text="{s:runs}" /></Panel></Panel>
-					<Panel class="OptionColumn">
-						${row("Knife", knife)}
-						${row("Bots", bots)}
-						${rows.join("\n\t\t\t\t\t\t")}
-						${row("Rules", toggles)}
-					</Panel>
+				<Panel class="Pages">
+					${page("training",
+                        section("GOAL", cards("goal")),
+                        section("BOT MOVEMENT", cards("movement")),
+                        pair(section("NUMBER OF BOTS", bots, "Narrow"), section("BOT SPEED", CHOICES.speed.map((o) => button(`set__speed__${o.id}`, o.label, "Segment")).join(""))),
+                        section("RULES", TOGGLES.map((t) => card(`toggle__${t}`, ...TOGGLE_CARDS[t])).join("")))}
+					${page("arena",
+                        section("ATMOSPHERE", pictures),
+                        pair(section("BOTS COME FROM", cards("sector"), "Wide"), section("YOUR POSITION", cards("platform"))),
+                        section("COVERS", cards("covers")))}
+					${page("loadout",
+                        section("RIFLES", weapons(CHOICES.weapon.filter((w) => !isSidearm(w) && !isSmg(w))), "Tiles"),
+                        section("PISTOLS AND SMGS", weapons([...CHOICES.weapon.filter(isSidearm), ...CHOICES.weapon.filter(isSmg)]), "Tiles"),
+                        section("KNIFE", KNIVES.map((k) => tile(`knife__${k.id}`, k, "KnifeTile")).join(""), "Tiles"))}
+					${page("progress", `<Panel id="history" class="History">
+							<Label class="SectionTitle" text="YOUR LAST RUNS WITH THESE SETTINGS" />
+							<Panel class="Averages">${stat("runs", "RUNS")}${stat("best", "BEST KPM")}${stat("kpm", "AVERAGE KPM")}${stat("headshots", "HEADSHOTS")}${stat("accuracy", "ACCURACY")}${stat("reaction", "REACTION MS")}</Panel>
+							<Label class="SectionTitle" text="KILLS PER MINUTE, NEWEST ON THE RIGHT" />
+							<Panel class="Chart">${bars}</Panel>
+							<Label class="ChartText" text="A run counts from 10 kills on. Timed runs count when you finish them." />
+						</Panel>`)}
+					${page("display", section("STATISTICS ON SCREEN", cards("hud")), section("HIT SOUND", cards("hitsound")))}
 				</Panel>
-				<Panel class="Footer"><Label class="Hint" text="Press your USE key to open this menu again" />${button("menu_start", "START", "Primary")}</Panel>
 			</Panel>
 		</Panel>
 

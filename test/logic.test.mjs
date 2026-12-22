@@ -6,7 +6,7 @@ import { BAYS, COVERS, COLUMNS, GATES, COURT, COVER, PLANTER, BREACH_RADIUS, WAR
 import { BEHAVIORS, createBehavior } from "../src/behaviors.js";
 import { layoutXml } from "../tools/ui.mjs";
 import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from "../src/score.js";
-import { addRun, chart, describeRuns, CHART_BARS, CHART_STEPS } from "../src/history.js";
+import { addRun, chart, CHART_BARS, CHART_STEPS, averageRuns } from "../src/history.js";
 import { bundle } from "../tools/bundle.mjs";
 import { buildMeshData } from "../tools/vmap/mesh.mjs";
 import { box, prism, mat } from "../tools/vmap/shapes.mjs";
@@ -76,7 +76,7 @@ test("run history keeps the latest runs per setup", () => {
     assert.deepEqual([history.a.length, history.a.at(-1).kpm], [CHART_BARS, CHART_BARS + 3]);
     assert.equal(chart(history.a).at(-1), CHART_STEPS);
     assert.deepEqual(chart(undefined), Array(CHART_BARS).fill(0));
-    assert.match(describeRuns(history.a), /250 ms/);
+    assert.deepEqual([averageRuns(history.a).reaction, averageRuns(history.a).best, averageRuns(undefined).runs], [250, CHART_BARS + 3, 0]);
     for (let i = 0; i < 60; i++) addRun(history, `k${i}`, run(1));
     assert.equal(Object.keys(history).length, 40);
     assert.equal(history.a, undefined);
@@ -99,8 +99,8 @@ test("unknown or corrupt saved settings fall back to defaults", () => {
 test("every button in the menu is understood by the script", () => {
     const ids = [...layoutXml().matchAll(/<Button id="([^"]+)"/g)].map((m) => m[1]);
     assert.equal(new Set(ids).size, ids.length);
-    const options = ids.filter((id) => !/^(menu|results)_/.test(id));
-    assert.equal(options.length, Object.values(CHOICES).flat().length + TOGGLES.length + 4);
+    const options = ids.filter((id) => !/^(menu|results|tab)_/.test(id));
+    assert.equal(options.length, Object.values(CHOICES).flat().length + TOGGLES.length + KNIVES.length + 2);
     for (const id of options) assert.ok(applyButton(DEFAULTS, id), id);
     assert.equal(applyButton(DEFAULTS, "set__weapon__nope"), undefined);
 });
@@ -112,14 +112,13 @@ test("a rushing bot warns before it reaches the player", () => {
     assert.equal(bot.step({ x: 0, y: BREACH_RADIUS - 1 }, 0).breached, true);
 });
 
-test("the knife stepper walks through every knife and wraps around", () => {
-    const seen = new Set();
-    let s = DEFAULTS;
-    for (const _ of KNIVES) seen.add((s = applyButton(s, "knife__next")).knife);
-    assert.equal(seen.size, KNIVES.length);
-    assert.equal(s.knife, DEFAULTS.knife);
-    assert.equal(applyButton(DEFAULTS, "knife__previous").knife, KNIVES.at(-1).id);
-    assert.equal(bestKey(DEFAULTS), bestKey({ ...DEFAULTS, knife: "karambit" }));
+test("every knife can be picked and none changes the difficulty", () => {
+    for (const k of KNIVES) {
+        const s = applyButton(DEFAULTS, `knife__${k.id}`);
+        assert.equal(s.knife, k.id);
+        assert.equal(bestKey(s), bestKey(DEFAULTS));
+    }
+    assert.equal(applyButton(DEFAULTS, "knife__spoon"), undefined);
 });
 
 test("personal bests are separated by difficulty", () => {

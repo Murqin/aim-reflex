@@ -1,7 +1,7 @@
 import { Entities, CustomHudLayout } from "cs_script/point_script";
-import { CHOICES, TOGGLES, knife } from "./settings.js";
+import { CHOICES, KNIVES, PAGES, TOGGLES, choice } from "./settings.js";
 import { formatTime } from "./stats.js";
-import { chart, describeRuns, CHART_STEPS } from "./history.js";
+import { chart, averageRuns, CHART_STEPS } from "./history.js";
 
 let layout;
 /** Values already on screen; every write is a network message, so unchanged ones are skipped. */
@@ -38,7 +38,15 @@ export function forgetScreen(slot) {
 
 export function showMenu(slot, open) {
     setClass(slot, "menu", "Open", open);
+    setClass(slot, "stats", "Covered", open);
     updateCapture(slot);
+}
+
+export function showPage(slot, page) {
+    for (const p of PAGES) {
+        setClass(slot, `page_${p}`, "Open", p === page);
+        setClass(slot, `tab__${p}`, "Selected", p === page);
+    }
 }
 
 export function showResults(slot, open) {
@@ -58,7 +66,9 @@ export function drawSettings(slot, settings) {
     for (const [key, options] of Object.entries(CHOICES))
         for (const o of options) setClass(slot, `set__${key}__${o.id}`, "Selected", settings[key] === o.id);
     for (const key of TOGGLES) setClass(slot, `toggle__${key}`, "Selected", settings[key]);
-    setText(slot, "knife_value", "knife", knife(settings).label);
+    for (const k of KNIVES) setClass(slot, `knife__${k.id}`, "Selected", settings.knife === k.id);
+    setText(slot, "summary", "weapon", choice(settings, "weapon").label);
+    setText(slot, "summary", "setup", `${settings.bots} bots, ${choice(settings, "movement").label.toLowerCase()}, ${choice(settings, "goal").label.toLowerCase()}`);
     setText(slot, "bots_value", "bots", settings.bots);
     setClass(slot, "stats", "Minimal", settings.hud === "minimal");
     setClass(slot, "stats", "Hidden", settings.hud === "off");
@@ -92,7 +102,10 @@ export function drawHistory(slot, runs) {
     chart(runs).forEach((height, i) => {
         for (let step = 0; step <= CHART_STEPS; step++) setClass(slot, `bar_${i}`, `H${step}`, step === height);
     });
-    setText(slot, "history", "runs", describeRuns(runs));
+    const average = averageRuns(runs);
+    for (const key of ["runs", "best", "kpm"]) setText(slot, "history", key, average[key]);
+    for (const key of ["headshots", "accuracy"]) setText(slot, "history", key, average[key] ? `${average[key]}%` : "-");
+    setText(slot, "history", "reaction", average.reaction || "-");
 }
 
 export function drawResults(slot, { title, summary, score, best, isRecord }) {
