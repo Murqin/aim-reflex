@@ -50,7 +50,7 @@ function sync() {
 
 async function compileAssets() {
     const list = fs.readdirSync(`${ROOT}/addon/content`, { recursive: true, withFileTypes: true })
-        .filter((d) => d.isFile() && /\.(js|xml|css|vmat|wav|vsndevts|vmdl|vpost)$/.test(d.name))
+        .filter((d) => d.isFile() && /\.(js|xml|css|vmat|wav|vsndevts|vmdl|vpcf|vpost)$/.test(d.name))
         .map((d) => path.join(CONTENT, path.relative(`${ROOT}/addon/content`, d.parentPath), d.name));
     fs.writeFileSync(`${ROOT}/build/assets.txt`, [SCRIPT, LAYOUT, ...list].join("\n"));
     await run("assets", "resourcecompiler.exe", ["-nop4", "-game", `${CS2}/game/csgo`, "-filelist", path.normalize(`${ROOT}/build/assets.txt`)]);

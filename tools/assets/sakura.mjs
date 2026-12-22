@@ -133,7 +133,7 @@ function writeObj(name, parts) {
     }
     fs.mkdirSync(`${CONTENT}/models/aim_reflex`, { recursive: true });
     fs.writeFileSync(`${CONTENT}/models/aim_reflex/${name}.obj`, lines.join("\n") + "\n");
-    console.log(name, Object.entries(parts).map(([k, q]) => `${k} ${q.length * 2} tris`).join(", "));
+    console.log(name, Object.entries(parts).map(([k, q]) => `${k} ${q.reduce((sum, f) => sum + f.length - 2, 0)} tris`).join(", "));
 }
 
 function writeModel(name) {
@@ -155,6 +155,7 @@ function writeModel(name) {
 						[
 							${remap("bark.vmat", "materials/models/props/de_nuke/hr_nuke/foliage/beech_bark_01.vmat")}
 							${remap("blossom.vmat", "materials/aim_reflex/sakura_blossom.vmat")}
+							${remap("petal.vmat", "materials/aim_reflex/sakura_petal.vmat")}
 						]
 						use_global_default = false
 						global_default_material = ""
@@ -194,8 +195,60 @@ function writeModel(name) {
 `);
 }
 
+/** One cupped petal, notched at the tip, drawn by the falling-petal particle. */
+function petal() {
+    const outline = [[0, -1], [0.45, -0.6], [0.62, 0.1], [0.4, 0.8], [0, 0.6]], size = 4.4;
+    const at = ([x, y]) => ({ p: [x * size, y * size, (x * x * 0.9 + y * y * 0.35) * size], n: unit([-x * 0.9, -y * 0.5, 1]), uv: [0.5, 0.5] });
+    const half = (sign) => outline.slice(0, -1).map((o, i) => [at([0, 0]), at([o[0] * sign, o[1]]), at([outline[i + 1][0] * sign, outline[i + 1][1]])]).map((t) => (sign > 0 ? t : [t[0], t[2], t[1]]));
+    return { petal: [...half(1), ...half(-1)] };
+}
+
+function writePetalFall() {
+    const range = (field, min, max, extra = "") => `{ _class = "C_INIT_InitFloat" m_InputValue = { m_nType = "PF_TYPE_RANDOM_UNIFORM" m_flRandomMin = ${min} m_flRandomMax = ${max} m_nRandomMode = "PF_RANDOM_MODE_CONSTANT" ${extra} } m_nOutputField = ${field} },`;
+    const sway = (field, rate) => `{ _class = "C_OP_OscillateScalar" m_nField = ${field} m_RateMin = -${rate} m_RateMax = ${rate} m_FrequencyMin = 0.15 m_FrequencyMax = 0.6 },`;
+    fs.mkdirSync(`${CONTENT}/particles/aim_reflex`, { recursive: true });
+    fs.writeFileSync(`${CONTENT}/particles/aim_reflex/petal_fall.vpcf`, `<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:generic:version{7412167c-06e9-4698-aff2-e63eb59037e7} -->
+{
+	_class = "CParticleSystemDefinition"
+	m_nBehaviorVersion = 12
+	m_nMaxParticles = 110
+	m_flMaximumSimTime = 0.0
+	m_flPreSimulationTime = 8.0
+	m_BoundingBoxMin = [ -400.0, -400.0, -220.0 ]
+	m_BoundingBoxMax = [ 400.0, 400.0, 200.0 ]
+	m_Emitters = [ { _class = "C_OP_ContinuousEmitter" m_flEmitRate = 12.0 }, ]
+	m_Initializers =
+	[
+		{ _class = "C_INIT_CreateWithinSphereTransform" m_fRadiusMin = 20.0 m_fRadiusMax = 185.0 m_vecDistanceBias = [ 1.0, 1.0, 0.25 ] m_LocalCoordinateSystemSpeedMin = [ -14.0, -14.0, -26.0 ] m_LocalCoordinateSystemSpeedMax = [ 14.0, 14.0, -14.0 ] },
+		${range(1, "6.0", "9.0")}
+		${range(3, "0.7", "1.15")}
+		${range(4, "0.0", "360.0")}
+		${range(12, "0.0", "360.0")}
+		${range(20, "0.0", "360.0")}
+	]
+	m_Operators =
+	[
+		{ _class = "C_OP_BasicMovement" m_Gravity = [ 0.0, 0.0, -7.0 ] m_fDrag = 0.012 },
+		{ _class = "C_OP_InterpolateRadius" m_flStartTime = 0.92 m_flEndTime = 1.0 m_flStartScale = 1.0 m_flEndScale = 0.0 },
+		${sway(4, "140.0")}
+		${sway(12, "90.0")}
+		${sway(20, "140.0")}
+		{ _class = "C_OP_Decay" },
+	]
+	m_ForceGenerators = [ { _class = "C_OP_RandomForce" m_MinForce = [ -34.0, -34.0, -4.0 ] m_MaxForce = [ 46.0, 46.0, 10.0 ] }, ]
+	m_Renderers =
+	[
+		{ _class = "C_OP_RenderModels" m_ModelList = [ { m_model = resource:"models/aim_reflex/petal.vmdl" }, ] m_bSuppressTint = true m_bDisableShadows = true },
+	]
+}
+`);
+}
+
 paintBlossoms();
 paintPetals();
+writeObj("petal", petal());
+writeModel("petal");
+writePetalFall();
 ["sakura_01", "sakura_02", "sakura_03"].forEach((name, i) => {
     writeObj(name, growTree(41 + i * 17));
     writeModel(name);

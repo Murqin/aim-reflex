@@ -15,6 +15,7 @@
 						[
 							{ from = "bark.vmat" to = "materials/models/props/de_nuke/hr_nuke/foliage/beech_bark_01.vmat" },
 							{ from = "blossom.vmat" to = "materials/aim_reflex/sakura_blossom.vmat" },
+							{ from = "petal.vmat" to = "materials/aim_reflex/sakura_petal.vmat" },
 						]
 						use_global_default = false
 						global_default_material = ""

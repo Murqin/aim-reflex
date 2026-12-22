@@ -328,6 +328,7 @@ function greenery({ trees, backdrop, backdropDistance, petals }) {
         });
         const p = at(680, 680), { model, scale } = trees[side];
         out.push(prop(model, [p.x, p.y, 24], { yaw: side * 97, scale }));
+        if (petals) out.push(entity("info_particle_system", { origin: [p.x, p.y, 175], effect_name: "particles/aim_reflex/petal_fall.vpcf", start_active: 1 }));
         if (petals) for (const [x, y, half, z] of [[655, 655, 170, 0.9], [560, 470, 95, 0.9], [440, 700, 100, 0.9], [830, 500, 80, 0.9], [680, 680, 74, 24.6]]) {
             const c = at(x, y), sheet = box([c.x - half, c.y - half, z - 1], [c.x + half, c.y + half, z], { top: mat("aim_reflex/sakura_petals", half * 2), side: null, bottom: null });
             // Mapped from its own corner: the texture is one round scatter and must not tile across the edge.
