@@ -16,11 +16,11 @@ const GAME = `${CS2}/game/csgo_addons/${ADDON}`;
 const SCRIPT = `${CONTENT}/maps/scripts/arena.js`;
 const LAYOUT = `${CONTENT}/panorama/layout/custom_game/arena.xml`;
 
-// Visibility takes most of the build time and changes nothing visually, so only the final build computes it.
+// Visibility changes nothing visually, so only the final build computes it. 4096 with VRad quality 2 took 57 minutes on an RTX 3060.
 const QUALITY = {
     none: ["-nolightcalculations"],
     fast: ["-bakelighting", "-lightmapMaxResolution", "1024", "-lightmapVRadQuality", "0"],
-    final: ["-bakelighting", "-lightmapMaxResolution", "4096", "-lightmapVRadQuality", "2", "-vis"],
+    final: ["-bakelighting", "-lightmapMaxResolution", "2048", "-lightmapVRadQuality", "1", "-vis"],
 };
 
 async function run(label, exe, args) {
