@@ -62,6 +62,16 @@ export function onBotKilled(controller, now) {
 /** A bot that already reached the player is gone; hitting its fading body must not count. */
 export const isVanishing = (controller) => brains.get(controller.GetPlayerSlot())?.vanishAt !== undefined;
 
+/** Every bot that can be shot right now, by player slot. */
+export function liveTargets() {
+    const out = new Map();
+    for (const c of botControllers()) {
+        const pawn = c.GetPlayerPawn();
+        if (pawn?.IsAlive() && brains.get(c.GetPlayerSlot())?.behavior && !isVanishing(c)) out.set(c.GetPlayerSlot(), pawn);
+    }
+    return out;
+}
+
 export const forgetBot = (slot) => brains.delete(slot);
 
 /** Drives every bot for one tick. `onBreach` runs when a bot reaches the platform. */

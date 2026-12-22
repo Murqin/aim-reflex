@@ -1,0 +1,29 @@
+<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:generic:version{7412167c-06e9-4698-aff2-e63eb59037e7} -->
+{
+	"AimReflex.Hit" =
+	{
+		type = "csgo_mega"
+		volume = 0.35
+		pitch = 1.0
+		mixgroup = "UI"
+		use_world_position = false
+		use_distance_volume_mapping_curve = false
+		distance_effect_mix = 0.0
+		occlusion_frequency_scale = 0.0
+		reverb_source_wet = 0.0
+		vsnd_files_track_01 = "sounds/aim_reflex/hit.vsnd"
+	}
+	"AimReflex.Headshot" =
+	{
+		type = "csgo_mega"
+		volume = 0.6
+		pitch = 1.0
+		mixgroup = "UI"
+		use_world_position = false
+		use_distance_volume_mapping_curve = false
+		distance_effect_mix = 0.0
+		occlusion_frequency_scale = 0.0
+		reverb_source_wet = 0.0
+		vsnd_files_track_01 = "sounds/aim_reflex/headshot.vsnd"
+	}
+}

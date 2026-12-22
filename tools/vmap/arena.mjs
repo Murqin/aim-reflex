@@ -263,6 +263,8 @@ export function buildArena() {
         ...lighting(),
         entity("info_map_parameters", { origin: [0, 0, 64], buying: 3, bombradius: 500, petpopulation: 0, botmaxvisiondistance: -1 }),
         entity("point_nav_walkable", { origin: [260, 0, 16] }),
+        ...[["sound_hit", "AimReflex.Hit"], ["sound_head", "AimReflex.Headshot"]].map(([targetname, soundName]) =>
+            entity("point_soundevent", { origin: [0, 0, 96], targetname, soundName, startOnSpawn: 0, toLocalPlayer: 1, stopOnNew: 1, saveAndRestore: 0, entityIndexSelection: 0 })),
         entity("point_script", { origin: [0, 0, 128], targetname: "arena_script", cs_script: "maps/scripts/arena.vjs" }),
         entity("custom_hud_layout", { origin: [0, 0, 144], targetname: "arena_hud", layout: "panorama/layout/custom_game/arena.vxml", observable: 0 }),
     ], { position: [-700, -500, 420], lookat: [0, 0, 60] });

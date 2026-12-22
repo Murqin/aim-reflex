@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createStats, recordShot, recordHit, recordKill, breakStreak, summarize, formatTime } from "../src/stats.js";
+import { createStats, recordShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "../src/stats.js";
 import { DEFAULTS, CHOICES, KNIVES, TOGGLES, BOTS, sanitize, applyButton, bestKey } from "../src/settings.js";
 import { BAYS, COVERS, COLUMNS, GATES, COURT, COVER, PLANTER, BREACH_RADIUS, WARNING_LINE } from "../src/layout.js";
 import { BEHAVIORS, createBehavior } from "../src/behaviors.js";
 import { layoutXml } from "../tools/ui.mjs";
+import { addRun, chart, describeRuns, CHART_BARS, CHART_STEPS } from "../src/history.js";
 import { bundle } from "../tools/bundle.mjs";
 import { buildMeshData } from "../tools/vmap/mesh.mjs";
 import { box, prism, mat } from "../tools/vmap/shapes.mjs";
@@ -29,6 +30,31 @@ test("clock starts with the first shot, streak expires and breaks", () => {
     recordKill(s, false, 108);
     breakStreak(s);
     assert.deepEqual([s.streak, s.bestStreak], [0, 2]);
+});
+
+test("reaction is the median and waits for the previous kill", () => {
+    const s = createStats();
+    assert.equal(summarize(s, 1).reaction, 0);
+    recordReaction(s, 10, 10.3);
+    recordKill(s, true, 11);
+    recordReaction(s, 10.5, 11.2);
+    recordReaction(s, 12, 12.4);
+    recordReaction(s, 13, 13.02);
+    recordReaction(s, 14, 19);
+    assert.equal(summarize(s, 19).reaction, 300);
+});
+
+test("run history keeps the latest runs per setup", () => {
+    const history = {}, run = (kpm) => ({ kills: 20, kpm, headshots: 50, accuracy: 40, reaction: 250 });
+    assert.equal(addRun(history, "a", { ...run(30), kills: 3 }), false);
+    for (let i = 1; i <= CHART_BARS + 3; i++) addRun(history, "a", run(i));
+    assert.deepEqual([history.a.length, history.a.at(-1).kpm], [CHART_BARS, CHART_BARS + 3]);
+    assert.equal(chart(history.a).at(-1), CHART_STEPS);
+    assert.deepEqual(chart(undefined), Array(CHART_BARS).fill(0));
+    assert.match(describeRuns(history.a), /250 ms/);
+    for (let i = 0; i < 60; i++) addRun(history, `k${i}`, run(1));
+    assert.equal(Object.keys(history).length, 40);
+    assert.equal(history.a, undefined);
 });
 
 test("kpm is a per-minute rate", () => {

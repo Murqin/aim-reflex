@@ -1,11 +1,13 @@
-import { Instance, Console, CSDamageTypes, CSGearSlot, CSHitGroup, CSInputs, CSPlayerPawn } from "cs_script/point_script";
+import { Instance, Console, Entities, CSDamageTypes, CSGearSlot, CSHitGroup, CSInputs, CSPlayerPawn } from "cs_script/point_script";
 import { PLATFORM } from "./layout.js";
 import { sanitize, applyButton, bestKey, choice, knife, COSMETIC } from "./settings.js";
-import { createStats, recordShot, recordHit, recordKill, breakStreak, summarize, formatTime } from "./stats.js";
-import { setBotCount, updateBots, redeployBots, onBotKilled, isVanishing, forgetBot, botPositions } from "./bots.js";
+import { createStats, recordShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "./stats.js";
+import { setBotCount, updateBots, redeployBots, onBotKilled, isVanishing, forgetBot, botPositions, liveTargets } from "./bots.js";
+import { updateSight, takeExposure } from "./sight.js";
+import { addRun } from "./history.js";
 import { setPlatform, standingHeight, lowestHeight } from "./platform.js";
 import { setCovers, updateCovers } from "./covers.js";
-import { isLayout, forgetScreen, showMenu, showResults, isMenuOpen, isResultsOpen, drawSettings, drawStats, drawResults } from "./ui.js";
+import { isLayout, forgetScreen, showMenu, showResults, isMenuOpen, isResultsOpen, drawSettings, drawStats, drawResults, drawHistory } from "./ui.js";
 
 const TEAM_PLAYER = 3;
 const SERVER_RULES = {
@@ -15,7 +17,9 @@ const SERVER_RULES = {
     bot_join_after_player: 0, bot_chatter: "off", bot_stop: 1, bot_allow_grenades: 0, sv_disable_radar: 1,
 };
 
-let settings = sanitize(), bests = {}, stats = createStats(), finished = false, lastThink = 0, nextDraw = 0;
+let settings = sanitize(), bests = {}, history = {}, stats = createStats(), finished = false, lastThink = 0, nextDraw = 0;
+/** Copy of the player data while an automated run is in progress; nothing is written to disk meanwhile. */
+let sandboxed;
 /** The arena trains one person; anyone else who joins shares the platform but not the statistics. */
 let trainee;
 
@@ -24,11 +28,12 @@ function load() {
         const saved = JSON.parse(Instance.GetSaveData() || "{}");
         settings = sanitize(saved.settings);
         bests = saved.bests ?? {};
+        history = saved.history ?? {};
     } catch (e) {
         Console.Log(`[arena] ignoring unreadable save data: ${e}`);
     }
 }
-const save = () => Instance.SetSaveData(JSON.stringify({ settings, bests }));
+const save = () => sandboxed || Instance.SetSaveData(JSON.stringify({ settings, bests, history }));
 
 function applyServerRules() {
     // bot_stop is a cheat convar; without it the bots would follow their own AI instead of the script.
@@ -83,7 +88,17 @@ function applySettings() {
     setBotCount(settings.bots);
 }
 
+/** Files the run that is about to end. Timed runs only count when they were played to the end. */
+function closeRun() {
+    if (stats.closed || (settings.goal !== "free" && !finished)) return;
+    stats.closed = true;
+    // Free play has no fixed end, so time spent idle after the last kill is not held against the player.
+    const summary = summarize(stats, settings.goal === "free" ? stats.lastKillAt : Instance.GetGameTime());
+    if (addRun(history, bestKey(settings), summary)) save();
+}
+
 function startRun() {
+    closeRun();
     stats = createStats();
     finished = false;
     const pawn = traineePawn();
@@ -97,6 +112,7 @@ function startRun() {
 
 function finishRun(now) {
     finished = true;
+    closeRun();
     const summary = summarize(stats, now), key = bestKey(settings), timed = settings.goal === "time";
     const score = timed ? summary.kills : Number(summary.elapsed.toFixed(1));
     const previous = bests[key];
@@ -135,6 +151,7 @@ function think() {
     updateCovers(settings.covers, now, botPositions());
     if (!finished) {
         updateBots(settings, now, dt, () => breakStreak(stats));
+        if (pawn?.IsAlive()) updateSight(pawn, liveTargets(), now);
         const goal = choice(settings, "goal"), elapsed = stats.startedAt === undefined ? 0 : now - stats.startedAt;
         if ((goal.seconds && elapsed >= goal.seconds) || (goal.kills && stats.kills >= goal.kills)) finishRun(now);
         if (now >= nextDraw) {
@@ -145,21 +162,28 @@ function think() {
 }
 
 function toggleMenu(open) {
-    if (open) drawSettings(slot(), settings);
+    if (open) {
+        drawSettings(slot(), settings);
+        drawHistory(slot(), history[bestKey(settings)]);
+    }
     showMenu(slot(), open);
 }
+
+const isCosmetic = (a, b) => Object.keys(b).every((k) => COSMETIC.includes(k) || a[k] === b[k]);
 
 /** Every option takes effect immediately; anything that changes difficulty restarts the run. */
 function changeSettings(next) {
     const previous = settings;
+    if (!isCosmetic(previous, next)) closeRun();
     settings = next;
     save();
     drawSettings(slot(), settings);
     if (previous.knife !== next.knife) swapKnife();
-    if (Object.keys(next).every((k) => COSMETIC.includes(k) || next[k] === previous[k])) return;
+    if (isCosmetic(previous, next)) return;
     applySettings();
     if (previous.covers !== next.covers) setCovers(next.covers);
     startRun();
+    drawHistory(slot(), history[bestKey(settings)]);
 }
 
 function start() {
@@ -195,7 +219,10 @@ function welcome(player) {
 Instance.OnPlayerActivate(({ player }) => {
     if (!player.IsBot()) welcome(player);
 });
-Instance.OnPlayerDisconnect(({ playerSlot }) => forgetBot(playerSlot));
+Instance.OnPlayerDisconnect(({ playerSlot }) => {
+    forgetBot(playerSlot);
+    if (trainee?.GetPlayerSlot() === playerSlot) closeRun();
+});
 Instance.OnPlayerReset(({ player }) => {
     // Weapons handed out during the reset itself are overwritten by the default loadout.
     Instance.QueueAfterThinks(() => {
@@ -217,7 +244,11 @@ let lastHitGroup = CSHitGroup.INVALID;
 Instance.OnPlayerDamage(({ player, attacker, damageTypes, hitGroup }) => {
     if (finished || attacker !== traineePawn() || !isBotPawn(player)) return;
     lastHitGroup = hitGroup;
-    if (damageTypes & CSDamageTypes.BULLET) recordHit(stats);
+    if (!(damageTypes & CSDamageTypes.BULLET)) return;
+    recordHit(stats);
+    const now = Instance.GetGameTime(), since = takeExposure(player.GetOriginalPlayerController().GetPlayerSlot());
+    if (since !== undefined) recordReaction(stats, since, now);
+    if (settings.hitsound === "on") Entities.FireInput({ name: hitGroup === CSHitGroup.HEAD ? "sound_head" : "sound_hit", input: "StartSound" });
 });
 Instance.OnPlayerKill(({ player, attacker }) => {
     if (!isBotPawn(player)) return;
@@ -250,6 +281,19 @@ Console.RegisterCheatCommand("arena_click", (args) => {
     if (next) changeSettings(next);
     else if (args.trim() === "menu") toggleMenu(!isMenuOpen(slot()));
     else if (args.trim() === "start") { toggleMenu(false); startRun(); }
+});
+/** `arena_sandbox 1` before an automated run and `0` after it: the settings and records of the player come back untouched. */
+Console.RegisterCheatCommand("arena_sandbox", (args) => {
+    if (args.trim() === "1") sandboxed ??= JSON.stringify({ settings, bests, history });
+    else if (sandboxed) {
+        const original = JSON.parse(sandboxed);
+        sandboxed = undefined;
+        changeSettings(sanitize(original.settings));
+        ({ bests, history } = original);
+        startRun();
+        save();
+        toggleMenu(true);
+    }
 });
 Console.RegisterCheatCommand("arena_status", () => {
     const now = Instance.GetGameTime();

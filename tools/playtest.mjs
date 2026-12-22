@@ -41,6 +41,7 @@ await sleep(800);
 log.length = 0;
 // Without recoil and spread the shots land where the test aims, so misses point at real problems.
 for (const c of ["weapon_accuracy_nospread 1", "weapon_recoil_scale 0"]) send(c);
+send("arena_sandbox 1");
 for (const b of buttons) send(`arena_click ${b}`);
 send("arena_click start");
 await sleep(700);
@@ -89,4 +90,6 @@ console.log(JSON.stringify({
     scriptErrors: [...new Set(text.match(/(TypeError|ReferenceError|RangeError|Exception|Error:)[^\0\n]{0,160}/g) ?? [])],
     suicides: (text.match(/suicide|killed self|Teammate/gi) ?? []).length,
 }, null, 1));
+send("arena_sandbox 0");
+await sleep(300);
 process.exit();

@@ -76,6 +76,10 @@ export const CHOICES = {
         { id: "minimal", label: "Minimal" },
         { id: "off", label: "Off" },
     ],
+    hitsound: [
+        { id: "on", label: "On" },
+        { id: "off", label: "Off" },
+    ],
 };
 
 export const TOGGLES = ["armor", "headshot", "noreload"];
@@ -83,7 +87,7 @@ export const TOGGLES = ["armor", "headshot", "noreload"];
 export const BOTS = { min: 1, max: 10 };
 
 export const DEFAULTS = {
-    weapon: "ak47", knife: "own", movement: "mixed", speed: "normal", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full",
+    weapon: "ak47", knife: "own", movement: "mixed", speed: "normal", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full", hitsound: "on",
     armor: true, headshot: false, noreload: false, bots: 6,
 };
 
@@ -114,7 +118,7 @@ export function applyButton(settings, buttonId) {
 }
 
 /** Options that only change how things look; switching them must not restart a run. */
-export const COSMETIC = ["hud", "knife"];
+export const COSMETIC = ["hud", "knife", "hitsound"];
 
 /** Personal bests are only comparable between runs with the same difficulty. */
 export const bestKey = (s) =>

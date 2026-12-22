@@ -1,6 +1,7 @@
 import { Entities, CustomHudLayout } from "cs_script/point_script";
 import { CHOICES, TOGGLES, knife } from "./settings.js";
 import { formatTime } from "./stats.js";
+import { chart, describeRuns, CHART_STEPS } from "./history.js";
 
 let layout;
 /** Values already on screen; every write is a network message, so unchanged ones are skipped. */
@@ -66,6 +67,15 @@ export function drawSettings(slot, settings) {
 export function drawStats(slot, summary, clock) {
     setText(slot, "stats", "clock", formatTime(clock));
     for (const key of ["kills", "kpm", "headshots", "accuracy", "streak"]) setText(slot, "stats", key, summary[key]);
+    setText(slot, "stats", "reaction", summary.reaction || "-");
+}
+
+/** Panorama scripts and inline styles are off limits, so every bar height is a style class. */
+export function drawHistory(slot, runs) {
+    chart(runs).forEach((height, i) => {
+        for (let step = 0; step <= CHART_STEPS; step++) setClass(slot, `bar_${i}`, `H${step}`, step === height);
+    });
+    setText(slot, "history", "runs", describeRuns(runs));
 }
 
 export function drawResults(slot, { title, summary, score, best, isRecord }) {
@@ -74,5 +84,6 @@ export function drawResults(slot, { title, summary, score, best, isRecord }) {
     setText(slot, "results", "best", best);
     setText(slot, "results", "time", formatTime(summary.elapsed));
     for (const key of ["kills", "kpm", "headshots", "accuracy", "bestStreak"]) setText(slot, "results", key.toLowerCase(), summary[key]);
+    setText(slot, "results", "reaction", summary.reaction || "-");
     setClass(slot, "results", "Record", isRecord);
 }

@@ -1,8 +1,10 @@
 const STREAK_WINDOW = 3;
+/** Faster hits were aimed before the bot appeared, slower ones mean the player was busy elsewhere. */
+const REACTION_RANGE = [0.1, 2];
 
 /** Counters for one run. The clock starts with the first shot so reading the menu never costs time. */
 export function createStats() {
-    return { startedAt: undefined, shots: 0, hits: 0, kills: 0, headshots: 0, streak: 0, bestStreak: 0, lastKillAt: -Infinity, shotLanded: true };
+    return { startedAt: undefined, shots: 0, hits: 0, kills: 0, headshots: 0, streak: 0, bestStreak: 0, lastKillAt: -Infinity, shotLanded: true, reactions: [] };
 }
 
 export function recordShot(stats, now) {
@@ -27,6 +29,17 @@ export function recordKill(stats, headshot, now) {
     stats.lastKillAt = now;
 }
 
+/** Time from a bot coming into view to the first hit on it. While another bot is being fought, the clock waits. */
+export function recordReaction(stats, visibleSince, now) {
+    const time = now - Math.max(visibleSince, stats.lastKillAt);
+    if (time >= REACTION_RANGE[0] && time <= REACTION_RANGE[1]) stats.reactions.push(time);
+}
+
+function median(values) {
+    const sorted = [...values].sort((a, b) => a - b), middle = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
 export const breakStreak = (stats) => (stats.streak = 0);
 
 export function summarize(stats, now) {
@@ -40,6 +53,7 @@ export function summarize(stats, now) {
         kpm: elapsed ? Math.round((stats.kills / Math.max(elapsed, 5)) * 60) : 0,
         headshots: percent(stats.headshots, stats.kills),
         accuracy: percent(stats.hits, stats.shots),
+        reaction: stats.reactions.length ? Math.round(median(stats.reactions) * 1000) : 0,
         streak: stats.streak,
         bestStreak: stats.bestStreak,
     };
