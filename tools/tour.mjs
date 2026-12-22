@@ -1,5 +1,5 @@
 // Flies a camera through fixed viewpoints and saves one screenshot per view, for checking a map from every angle.
-// usage: tour.mjs <output folder> [view name]...
+// usage: tour.mjs [--full] <output folder> [view name]...
 import net from "node:net";
 import { collectScreenshot, discardScreenshots } from "./screenshot.mjs";
 
@@ -11,10 +11,11 @@ const VIEWS = {
     planter: [500, 520, 110, 14, 45], tree: [420, 560, 260, 6, 25], undertree: [590, 590, 70, -30, 45], cover: [130, 420, 90, 14, 105],
     covertop: [200, 520, 150, 45, 35], platform: [300, -300, 90, 14, 135], steps: [215, -120, 40, 8, 160], floor: [330, 300, 70, 35, 45],
     gate: [-90, 640, 110, -2, 70], lantern: [30, 790, 180, -8, 75], stone: [490, 500, 60, 4, 42], rooftop: [300, 560, 620, 30, 80], sky: [0, 0, 112, -42, 60],
-    card: [-330, -200, 112, -4, 52], base: [215, -60, 24, 22, 175], coverbase: [205, 500, 30, 14, 60],
+    card: [-330, -200, 112, -4, 52], hero: [-560, -420, 170, 0, 42], low: [330, -330, 58, -9, 128], tree2: [300, 430, 84, -10, 40], base: [215, -60, 24, 22, 175], coverbase: [205, 500, 30, 14, 60],
 };
 
-const [folder, ...names] = process.argv.slice(2);
+const args = process.argv.slice(2), scale = args[0] === "--full" ? (args.shift(), 1) : 2;
+const [folder, ...names] = args;
 const socket = net.connect(29000, "127.0.0.1");
 socket.on("error", (e) => {
     console.error(`Cannot reach the game console: ${e.message}`);
@@ -31,7 +32,7 @@ const send = (command) => {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 await sleep(800);
-for (const c of ["arena_sandbox 1", "arena_click set__covers__static", "arena_click set__platform__raised", "arena_click start", "bot_quota 0", "cl_drawhud 0", "r_drawviewmodel 0", "noclip 1"]) send(c);
+for (const c of ["arena_sandbox 1", "arena_click set__covers__static", "arena_click set__platform__raised", "arena_click start", "bot_quota 0", "cl_drawhud 0", "cl_showfps 0", "cq_netgraph 0", "r_drawviewmodel 0", "noclip 1"]) send(c);
 await sleep(1200);
 for (const name of names.length ? names : Object.keys(VIEWS)) {
     const [x, y, z, pitch, yaw] = VIEWS[name];
@@ -41,7 +42,7 @@ for (const name of names.length ? names : Object.keys(VIEWS)) {
     await sleep(450);
     discardScreenshots();
     send("screenshot");
-    await collectScreenshot(`${folder}/${name}.png`, 2);
+    await collectScreenshot(`${folder}/${name}.png`, scale);
 }
 for (const c of ["noclip 0", "cl_drawhud 1", "r_drawviewmodel 1", "arena_sandbox 0"]) send(c);
 await sleep(300);

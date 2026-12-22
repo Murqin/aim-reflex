@@ -60,7 +60,7 @@ export function layoutXml() {
 					${page("loadout",
                         section("RIFLES", weapons(CHOICES.weapon.filter((w) => !isSidearm(w) && !isSmg(w))), "Tiles"),
                         section("PISTOLS AND SMGS", weapons([...CHOICES.weapon.filter(isSidearm), ...CHOICES.weapon.filter(isSmg)]), "Tiles"),
-                        section("KNIFE", KNIVES.map((k) => tile(`knife__${k.id}`, k, "KnifeTile")).join(""), "Tiles"))}
+                        KNIVES.length > 1 ? section("KNIFE", KNIVES.map((k) => tile(`knife__${k.id}`, k, "KnifeTile")).join(""), "Tiles") : "")}
 					${page("progress", `<Panel id="history" class="History">
 							<Label class="SectionTitle" text="YOUR LAST RUNS WITH THESE SETTINGS" />
 							<Panel class="Averages">${stat("runs", "RUNS")}${stat("best", "BEST KPM")}${stat("kpm", "AVERAGE KPM")}${stat("headshots", "HEADSHOTS")}${stat("accuracy", "ACCURACY")}${stat("reaction", "REACTION MS")}</Panel>

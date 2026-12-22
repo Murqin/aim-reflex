@@ -100,7 +100,7 @@ test("every button in the menu is understood by the script", () => {
     const ids = [...layoutXml().matchAll(/<Button id="([^"]+)"/g)].map((m) => m[1]);
     assert.equal(new Set(ids).size, ids.length);
     const options = ids.filter((id) => !/^(menu|results|tab)_/.test(id));
-    assert.equal(options.length, Object.values(CHOICES).flat().length + TOGGLES.length + KNIVES.length + 2);
+    assert.equal(options.length, Object.values(CHOICES).flat().length + TOGGLES.length + (KNIVES.length > 1 ? KNIVES.length : 0) + 2);
     for (const id of options) assert.ok(applyButton(DEFAULTS, id), id);
     assert.equal(applyButton(DEFAULTS, "set__weapon__nope"), undefined);
 });

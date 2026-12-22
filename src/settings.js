@@ -1,3 +1,5 @@
+import { HAS_KNIFE_PICKER } from "./release.js";
+
 // Single definition of every option. The menu markup is generated from it and the script validates against it.
 
 export const WEAPONS = [
@@ -16,7 +18,7 @@ export const WEAPONS = [
 ];
 
 /** `definition` is the item number in items_game.txt. "own" has none: it stays the knife from the loadout of the player. */
-export const KNIVES = [
+const ALL_KNIVES = [
     { id: "own", label: "My knife", icon: "knife" },
     { id: "bayonet", label: "Bayonet", icon: "bayonet", definition: 500 },
     { id: "bowie", label: "Bowie", icon: "knife_survival_bowie", definition: 514 },
@@ -39,6 +41,7 @@ export const KNIVES = [
     { id: "talon", label: "Talon", icon: "knife_widowmaker", definition: 523 },
     { id: "ursus", label: "Ursus", icon: "knife_ursus", definition: 519 },
 ];
+export const KNIVES = HAS_KNIFE_PICKER ? ALL_KNIVES : ALL_KNIVES.slice(0, 1);
 
 /** Each atmosphere is a map of its own because light and sky are baked into the file. */
 export const ATMOSPHERES = [

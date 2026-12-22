@@ -1,0 +1,23 @@
+<!-- Never shown. The compiler only converts pictures that a layout refers to, and the game looks for these by file name. -->
+<root>
+	<Panel>
+		<Image src="file://{images}/map_icons/screenshots/1080p/aim_reflex_modern.png" />
+		<Image src="file://{images}/map_icons/screenshots/720p/aim_reflex_modern.png" />
+		<Image src="file://{images}/map_icons/screenshots/360p/aim_reflex_modern.png" />
+		<Image src="file://{images}/map_icons/screenshots/1080p/aim_reflex_modern_1.png" />
+		<Image src="file://{images}/map_icons/screenshots/1080p/aim_reflex_modern_2.png" />
+		<Image src="file://{images}/map_icons/map_icon_aim_reflex_modern.svg" />
+		<Image src="file://{images}/map_icons/screenshots/1080p/aim_reflex_sakura.png" />
+		<Image src="file://{images}/map_icons/screenshots/720p/aim_reflex_sakura.png" />
+		<Image src="file://{images}/map_icons/screenshots/360p/aim_reflex_sakura.png" />
+		<Image src="file://{images}/map_icons/screenshots/1080p/aim_reflex_sakura_1.png" />
+		<Image src="file://{images}/map_icons/screenshots/1080p/aim_reflex_sakura_2.png" />
+		<Image src="file://{images}/map_icons/map_icon_aim_reflex_sakura.svg" />
+		<Image src="file://{images}/map_icons/screenshots/1080p/aim_reflex_night.png" />
+		<Image src="file://{images}/map_icons/screenshots/720p/aim_reflex_night.png" />
+		<Image src="file://{images}/map_icons/screenshots/360p/aim_reflex_night.png" />
+		<Image src="file://{images}/map_icons/screenshots/1080p/aim_reflex_night_1.png" />
+		<Image src="file://{images}/map_icons/screenshots/1080p/aim_reflex_night_2.png" />
+		<Image src="file://{images}/map_icons/map_icon_aim_reflex_night.svg" />
+	</Panel>
+</root>
