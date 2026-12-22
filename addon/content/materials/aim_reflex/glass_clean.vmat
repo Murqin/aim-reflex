@@ -1,0 +1,19 @@
+Layer0
+{
+	shader "csgo_glass.vfx"
+
+	F_DO_NOT_CAST_SHADOWS 1
+	g_bFogEnabled "1"
+	g_flTranslucencyRemap "[0.000 1.000]"
+	GlassMaskColor "[0.500000 0.560000 0.580000 0.000000]"
+	GlassMaskTranslucency "[0.060000 0.060000 0.060000 0.000000]"
+	GlassMaskTransmission "[0.300000 0.300000 0.300000 0.000000]"
+	GlassTintColor "[0.900000 0.960000 0.970000 0.000000]"
+	TextureNormal "materials/default/default_normal.tga"
+	TextureRoughness "[0.040000 0.040000 0.040000 0.000000]"
+
+	SystemAttributes
+	{
+		PhysicsSurfaceProperties "glass"
+	}
+}

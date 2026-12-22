@@ -3,7 +3,8 @@ import { PLATFORM } from "./layout.js";
 
 const TRAVEL_TIME = 0.5;
 
-let isFlat = false, settledAt = 0;
+/** Undefined until the first command: after a script reload the platform may be in either position. */
+let isFlat, settledAt = 0;
 
 export function setPlatform(mode, now) {
     const flat = mode === "flat";

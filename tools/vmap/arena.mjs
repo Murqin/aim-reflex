@@ -15,7 +15,11 @@ const M = {
     soil: mat("cs_italy/ground/ground_soil_1", 128),
     dark: mat("aim_reflex/metal_dark", 64),
     bronze: mat("aim_reflex/metal_bronze", 64),
-    glass: mat("aim_reflex/glass_dark", 64),
+    timber: mat("de_inferno/wood/inferno_wood_floor_01_varnished", 96),
+    pane: mat("aim_reflex/glass_clean", 128),
+    room: mat("aim_reflex/room_dark", 64),
+    roomLit: mat("aim_reflex/room_lit", 64),
+    curtain: mat("aim_reflex/curtain", 64),
     warm: mat("aim_reflex/light_warm", 64),
     accent: mat("aim_reflex/light_accent", 64),
     clip: mat("tools/toolsplayerclip", 64),
@@ -38,8 +42,37 @@ const turn = (faces, side) => faces.map((f) => ({
     }),
 }));
 
+/** Window drawn in front of the wall, so the wall stays one piece and bakes without seams. `variant` (0 to 6) sets the curtains and lights. */
+function windowBay(add, x, variant) {
+    const w = 42, z0 = 284, z1 = 404, y = COURT;
+    add(box([x - w, y - 1, z0], [x + w, y, z1], { all: variant % 3 === 1 ? M.roomLit : M.room, north: null }));
+
+    const drawn = [[12, 20], [22, 12], [34, 34], [14, 14], [28, 10], [10, 26], [18, 18]][variant];
+    drawn.forEach((width, k) => {
+        for (let s = 0; s < width; s += 4) {
+            const left = k ? x + w - s - 4 : x - w + s;
+            add(box([left, y - (s % 8 ? 3.5 : 5), z0 + 1], [left + 4, y - 1, z1 - 3], { all: M.curtain, north: null, top: null, bottom: null }));
+        }
+    });
+
+    add(box([x - w, y - 9, z0], [x + w, y - 8.5, z1], { south: M.pane, north: null, east: null, west: null, top: null, bottom: null }));
+    for (const [x0, x1, za, zb] of [[x - 15, x - 12.5, z0, z1], [x - w, x - 15, z1 - 32, z1 - 29.5], [x - 12.5, x + w, z1 - 32, z1 - 29.5]])
+        add(box([x0, y - 11, za], [x1, y - 8, zb], M.dark));
+
+    // Projecting blades: their shadow is what gives the window its depth
+    add(box([x - w - 4, y - 15, z0], [x - w, y, z1 + 4], { all: M.dark, north: null }));
+    add(box([x + w, y - 15, z0], [x + w + 4, y, z1 + 4], { all: M.dark, north: null }));
+    add(box([x - w, y - 15, z1], [x + w, y, z1 + 4], { all: M.dark, north: null, east: null, west: null }));
+    add(box([x - w - 8, y - 18, z0 - 6], [x + w + 8, y, z0], { all: M.concrete, north: null }));
+
+    // Timber screen beside it, like a shutter slid open
+    const from = x + w + 10, to = from + 38;
+    for (const z of [z0 + 6, z1 - 8]) add(box([from, y - 3, z], [to, y, z + 3], { all: M.dark, north: null }));
+    for (let s = from; s < to; s += 7) add(box([s, y - 6, z0 - 2], [s + 4, y - 3, z1 + 2], M.timber));
+}
+
 /** One side of the courtyard. Spans run from -outer to +inner so four rotated copies tile the corners without overlap. */
-function facade() {
+function facade(side) {
     const parts = [];
     const add = (faces, options) => parts.push({ faces, options });
 
@@ -73,11 +106,23 @@ function facade() {
         add(box([x - h, WALL, -16], [x + h, WALL + d, 0], { all: M.dark, side: null, bottom: null }));
         add(box([x - h - 8, WALL + 24, 0], [x - h, WALL + d, t], { all: M.dark, top: null, bottom: null, west: null, north: null }));
         add(box([x + h, WALL + 24, 0], [x + h + 8, WALL + d, t], { all: M.dark, top: null, bottom: null, east: null, north: null }));
-        add(box([x - h, WALL + d, 0], [x + h, WALL + d + 8, t], { all: M.bronze, top: null, bottom: null, north: null, east: null, west: null }));
+        add(box([x - h, WALL + d, 0], [x + h, WALL + d + 8, t], { all: M.plaster, top: null, bottom: null, north: null, east: null, west: null }));
+        for (let s = x - h + 3; s < x + h - 4; s += 8) add(box([s, WALL + d - 2, 0], [s + 4, WALL + d, t - 8], { all: M.timber, north: null, bottom: null }));
+        add(box([x - h, WALL + d - 3, t - 8], [x + h, WALL + d, t - 5], { all: M.warm, north: null, east: null, west: null }));
         add(box([x - h, WALL + 24, t], [x + h, WALL + d, t + 8], { all: M.dark, top: null, side: null }));
-        add(box([x - h - 6, WALL - 6, 0], [x - h, WALL, t + 6], { all: M.bronze, bottom: null, north: null }));
-        add(box([x + h, WALL - 6, 0], [x + h + 6, WALL, t + 6], { all: M.bronze, bottom: null, north: null }));
-        add(box([x - h, WALL - 6, t], [x + h, WALL, t + 6], { all: M.bronze, north: null, east: null, west: null }));
+        for (const s of [-1, 1]) {
+            const at = (near, far, y0, z0, y1, z1, mats) => add(box([Math.min(x + s * near, x + s * far), y0, z0], [Math.max(x + s * near, x + s * far), y1, z1], mats));
+            // Deep outer blade with a thin bronze reveal inside it
+            at(h + 3, h + 7, WALL - 13, 0, WALL, t + 7, { all: M.dark, bottom: null, north: null });
+            at(h, h + 3, WALL - 8, 0, WALL + 2, t + 3, { all: M.bronze, bottom: null, north: null });
+            // Leaf folded back against the side of the passage
+            at(h - 3, h, WALL + 6, 1, WALL + 48, t - 2, { all: M.timber, bottom: null });
+            for (let y = WALL + 9; y < WALL + 44; y += 7) at(h - 4.5, h - 3, y, 6, y + 4, t - 7, { all: M.timber, bottom: null });
+            at(h - 7, h - 5.5, WALL + 10, 38, WALL + 11.5, 92, M.bronze);
+            for (const z of [44, 84]) at(h - 5.5, h - 3, WALL + 10, z, WALL + 11.5, z + 2, M.bronze);
+        }
+        add(box([x - h - 3, WALL - 13, t + 3], [x + h + 3, WALL, t + 7], { all: M.dark, north: null, east: null, west: null }));
+        add(box([x - h, WALL - 8, t], [x + h, WALL + 2, t + 3], { all: M.bronze, north: null, east: null, west: null }));
         add(box([x - h + 8, WALL - 3, t + 14], [x + h - 8, WALL, t + 17], { all: M.warm, north: null }));
     }
 
@@ -86,15 +131,7 @@ function facade() {
     add(box([-COURT - 48, COURT - 8, 232], [COURT - 8, COURT, 246], { all: M.concrete, north: null }));
     add(box([-COURT - 48, COURT - 18, 440], [COURT - 18, COURT + 48, 456], { all: M.concrete, north: null, top: null }));
     add(box([-COURT - 48, COURT - 22, 456], [COURT - 22, COURT + 48, 462], M.dark));
-    for (const x of WINDOW_X) {
-        const w = 42, z0 = 284, z1 = 404, y = COURT;
-        add(box([x - w, y - 2, z0], [x + w, y, z1], { all: M.glass, north: null }));
-        add(box([x - w - 6, y - 7, z0], [x - w, y, z1], { all: M.dark, north: null }));
-        add(box([x + w, y - 7, z0], [x + w + 6, y, z1], { all: M.dark, north: null }));
-        add(box([x - w - 6, y - 7, z1], [x + w + 6, y, z1 + 6], { all: M.dark, north: null }));
-        add(box([x - 2, y - 5, z0], [x + 2, y - 2, z1], { all: M.dark, north: null }));
-        add(box([x - w - 12, y - 14, z0 - 8], [x + w + 12, y, z0], { all: M.concrete, north: null }));
-    }
+    WINDOW_X.forEach((x, i) => windowBay(add, x, (i * 5 + side * 3) % 7));
     return parts;
 }
 
@@ -240,6 +277,17 @@ function porticoLights() {
     }));
 }
 
+/** Lights up the passages, so a bot is a readable silhouette from the moment it appears. */
+function portalLights() {
+    return [0, 1, 2, 3].flatMap((side) => BAY_X.map((x) => {
+        const p = rotate({ x, y: WALL + 40 }, side);
+        return entity("light_omni2", {
+            origin: [p.x, p.y, PORTAL.height - 12], enabled: 1, directlight: 1, brightness_units: 1, brightness_lumens: 450, colormode: 0, color: "255 206 150",
+            range: 200, skirt: "0.1", shape: 0, size_params: "3 0 0", outer_angle: 180, inner_angle: 180, castshadows: 1, bouncelight: 1, bouncescale: "1.0",
+        });
+    }));
+}
+
 function spawns() {
     const out = [];
     for (let i = 0; i < 4; i++)
@@ -251,7 +299,7 @@ function spawns() {
 }
 
 export function buildArena() {
-    const parts = [...court(), ...[0, 1, 2, 3].flatMap((side) => facade().map((p) => ({ ...p, faces: turn(p.faces, side) })))];
+    const parts = [...court(), ...[0, 1, 2, 3].flatMap((side) => facade(side).map((p) => ({ ...p, faces: turn(p.faces, side) })))];
     return mapDocument([
         ...parts.map((p) => mesh(p.faces, p.options)),
         ...platformClip(),
@@ -259,6 +307,7 @@ export function buildArena() {
         ...movingCovers(),
         ...greenery(),
         ...porticoLights(),
+        ...portalLights(),
         ...spawns(),
         ...lighting(),
         entity("info_map_parameters", { origin: [0, 0, 64], buying: 3, bombradius: 500, petpopulation: 0, botmaxvisiondistance: -1 }),

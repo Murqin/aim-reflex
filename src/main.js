@@ -84,7 +84,6 @@ function placeOnPlatform(pawn) {
 function applySettings() {
     Console.ServerCommand(`sv_infinite_ammo ${settings.noreload ? 1 : 2}`);
     Console.ServerCommand(`mp_damage_headshot_only ${settings.headshot ? 1 : 0}`);
-    setPlatform(settings.platform, Instance.GetGameTime());
     setBotCount(settings.bots);
 }
 
@@ -95,6 +94,11 @@ function closeRun() {
     // Free play has no fixed end, so time spent idle after the last kill is not held against the player.
     const summary = summarize(stats, settings.goal === "free" ? stats.lastKillAt : Instance.GetGameTime());
     if (addRun(history, bestKey(settings), summary)) save();
+}
+
+function moveArena() {
+    setPlatform(settings.platform, Instance.GetGameTime());
+    setCovers(settings.covers);
 }
 
 function startRun() {
@@ -181,7 +185,7 @@ function changeSettings(next) {
     if (previous.knife !== next.knife) swapKnife();
     if (isCosmetic(previous, next)) return;
     applySettings();
-    if (previous.covers !== next.covers) setCovers(next.covers);
+    if (previous.covers !== next.covers || previous.platform !== next.platform) moveArena();
     startRun();
     drawHistory(slot(), history[bestKey(settings)]);
 }
@@ -198,11 +202,13 @@ function start() {
 Instance.SetThink(think);
 Instance.OnActivate(() => {
     start();
-    setCovers(settings.covers);
+    // Movers ignore inputs that arrive while the map is still activating.
+    Instance.Delay(0.5).then(moveArena);
 });
 Instance.OnScriptReload({
     after: () => {
         start();
+        moveArena();
         for (const c of Instance.GetAllPlayerControllers()) if (c.IsConnected() && !c.IsBot()) welcome(c);
     },
 });

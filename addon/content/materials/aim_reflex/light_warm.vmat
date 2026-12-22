@@ -1,10 +1,18 @@
 Layer0
 {
-	shader "csgo_unlitgeneric.vfx"
+	shader "csgo_complex.vfx"
 
-	F_UNLIT 1
-	TextureColor "[1.000000 1.000000 1.000000 0.000000]"
-	g_vColorTint "[1.000000 0.780000 0.500000 0.000000]"
+	F_SELF_ILLUM 1
+	TextureColor "[1.000000 0.760000 0.460000 0.000000]"
+	TextureNormal "materials/default/default_normal.tga"
+	TextureRoughness "[0.900000 0.900000 0.900000 0.000000]"
+	TextureAmbientOcclusion "materials/default/default_ao.tga"
+	TextureSelfIllumMask "[1.000000 1.000000 1.000000 0.000000]"
+	g_flSelfIllumAlbedoFactor "1.000"
+	g_flSelfIllumBrightness "3.0"
+	g_flSelfIllumScale "1.000"
+	g_vSelfIllumTint "[1.000000 1.000000 1.000000 0.000000]"
+	g_flMetalness "0.000"
 	g_bFogEnabled "0"
 
 	SystemAttributes
