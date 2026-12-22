@@ -6,7 +6,7 @@ import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from 
 import { setBotCount, updateBots, redeployBots, onBotKilled, isVanishing, forgetBot, botPositions, liveTargets } from "./bots.js";
 import { updateSight, takeExposure, isSighted } from "./sight.js";
 import { addRun } from "./history.js";
-import { WORKSHOP_ID } from "./release.js";
+import { ADDON } from "./release.js";
 import { setPlatform, standingHeight, lowestHeight } from "./platform.js";
 import { updateEdge } from "./edge.js";
 import { setCovers, updateCovers } from "./covers.js";
@@ -26,7 +26,6 @@ let sandboxed;
 /** The arena trains one person; anyone else who joins shares the platform but not the statistics. */
 let trainee;
 
-const ADDON = WORKSHOP_ID || "aim_reflex_modern";
 
 function load() {
     try {

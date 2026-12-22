@@ -40,12 +40,13 @@ async function run(label, exe, args) {
     }
 }
 
-function sync() {
+function sync(isRelease) {
     fs.cpSync(`${ROOT}/addon/content`, CONTENT, { recursive: true });
     fs.cpSync(`${ROOT}/addon/game`, GAME, { recursive: true });
     for (const f of [SCRIPT, LAYOUT]) fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.writeFileSync(LAYOUT, layoutXml());
-    fs.writeFileSync(SCRIPT, bundle(`${ROOT}/src/main.js`));
+    const script = bundle(`${ROOT}/src/main.js`);
+    fs.writeFileSync(SCRIPT, isRelease ? script.replace("const IS_RELEASE = false", "const IS_RELEASE = true") : script);
 }
 
 async function compileAssets() {
@@ -68,11 +69,12 @@ async function compileMap(quality, theme) {
     ]);
 }
 
-const [target = "all", quality = "fast", theme = "day"] = process.argv.slice(2);
+const isRelease = process.argv.includes("--release");
+const [target = "all", quality = "fast", theme = "day"] = process.argv.slice(2).filter((a) => a !== "--release");
 if (!["all", "assets", "map"].includes(target) || !QUALITY[quality] || !THEMES[theme]) {
-    console.error("usage: build.mjs [all|assets|map] [none|fast|final] [day|sakura|night]");
+    console.error("usage: build.mjs [all|assets|map] [none|fast|final] [day|sakura|night] [--release]");
     process.exit(2);
 }
 fs.mkdirSync(`${ROOT}/build`, { recursive: true });
-sync();
+sync(isRelease);
 await Promise.all([target !== "map" && compileAssets(), target !== "assets" && compileMap(quality, theme)]);
