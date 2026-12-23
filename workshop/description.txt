@@ -41,3 +41,6 @@ Flip it back and your goal and all your settings are where you left them. It is 
 Start the map, pick your settings and press START. Your USE key opens the menu again at any time. Type !r in chat to restart a run. The menu takes its color from the arena; pick your own on the Display page.
 
 The map turns on sv_cheats, because the game only lets a map steer its own bots that way.
+
+[h2]Source code[/h2]
+The whole map is built from code, and all of it is open source: [url=https://github.com/Murqin/aim-reflex]github.com/Murqin/aim-reflex[/url]
