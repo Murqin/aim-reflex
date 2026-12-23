@@ -132,6 +132,24 @@ Label {
     visibility: collapse;
 }
 
+/* The hidden mode swaps the bots for targets, and the options along with them */
+
+.GridOnly,
+.GridOn .BotsOnly,
+.GridOn .Stat_headshots,
+.GridOn .Stat_escapes {
+    visibility: collapse;
+}
+
+.GridOn .GridOnly {
+    visibility: visible;
+}
+
+.Section {
+    width: 100%;
+    flow-children: down;
+}
+
 .RowName {
     width: 224px;
     vertical-align: center;
@@ -213,11 +231,6 @@ Label {
     flow-children: down;
 }
 
-.Summary Label {
-    font-size: 21px;
-    color: #a8a298;
-}
-
 .FootRow {
     width: 100%;
     margin-top: 10px;
@@ -253,8 +266,16 @@ Label {
     background-color: #ffffff34;
 }
 
-.Hint {
+.HintRow {
+    width: 100%;
     margin-top: 14px;
+}
+
+.Summary {
+    horizontal-align: right;
+}
+
+.Hint {
     font-size: 18px;
     color: #a8a298;
 }
@@ -478,7 +499,7 @@ Label {
 }
 
 .KnifeTile {
-    height: 76px;
+    height: 72px;
 }
 
 .TileIcon {
@@ -537,7 +558,7 @@ Label {
 
 .ChartArea {
     width: 100%;
-    height: 180px;
+    height: 160px;
 }
 
 .Chart {
@@ -573,16 +594,16 @@ Label {
     background-color: #ffffff30;
 }
 
-.Bar.H1 { height: 18px; }
-.Bar.H2 { height: 36px; }
-.Bar.H3 { height: 54px; }
-.Bar.H4 { height: 72px; }
-.Bar.H5 { height: 90px; }
-.Bar.H6 { height: 108px; }
-.Bar.H7 { height: 126px; }
-.Bar.H8 { height: 144px; }
-.Bar.H9 { height: 162px; }
-.Bar.H10 { height: 180px; }
+.Bar.H1 { height: 16px; }
+.Bar.H2 { height: 32px; }
+.Bar.H3 { height: 48px; }
+.Bar.H4 { height: 64px; }
+.Bar.H5 { height: 80px; }
+.Bar.H6 { height: 96px; }
+.Bar.H7 { height: 112px; }
+.Bar.H8 { height: 128px; }
+.Bar.H9 { height: 144px; }
+.Bar.H10 { height: 160px; }
 
 .ChartText {
     width: 100%;

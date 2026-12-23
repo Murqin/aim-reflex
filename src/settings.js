@@ -92,6 +92,17 @@ export const CHOICES = {
         { id: "kills", label: "Kills" },
         { id: "warmup", label: "Warm-up" },
     ],
+    grid: [
+        { id: "g3", label: "3x3", value: 3 },
+        { id: "g4", label: "4x4", value: 4 },
+        { id: "g5", label: "5x5", value: 5 },
+    ],
+    /** `value` is the radius in units. */
+    ball: [
+        { id: "small", label: "Small", value: 8 },
+        { id: "normal", label: "Normal", value: 13 },
+        { id: "large", label: "Large", value: 18 },
+    ],
     hud: [
         { id: "full", label: "Full" },
         { id: "minimal", label: "Minimal" },
@@ -130,16 +141,20 @@ export const TARGETS = {
     time: { key: "seconds", title: "Time limit", isTime: true, min: 10, max: 600, step: 1, leap: 10 },
     kills: { key: "kills", title: "Kills to reach", min: 10, max: 500, step: 1, leap: 10 },
     warmup: { key: "drill", title: "Time per drill", isTime: true, min: 10, max: 300, step: 1, leap: 10 },
+    grid: { key: "gridSeconds", title: "Time limit", isTime: true, min: 10, max: 600, step: 1, leap: 10 },
 };
 
 export const TOGGLES = ["armor", "headshot", "noreload"];
 export const PAGES = ["training", "arena", "loadout", "progress", "calendar", "display"];
 // The engine seats at most ten players per team.
 export const BOTS = { min: 1, max: 10 };
+/** Even the smallest grid needs a free cell for the target that was just hit. */
+export const GRID_TARGETS = { min: 1, max: 6 };
 
 export const DEFAULTS = {
     atmosphere: "day", weapon: "ak47", knife: "own", tint: "8E939A", movement: "mixed", speed: "normal", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full", hitsound: "on", points: "on", keys: "off", impacts: "off", team: "ct", look: "agents", accent: "auto", zen: false,
     armor: true, headshot: false, noreload: false, bots: 6, seconds: 60, kills: 100, drill: 45, drills: 4,
+    grid: "g3", ball: "normal", gridTargets: 3, gridSeconds: 60,
 };
 
 export const knife = (settings) => KNIVES.find((k) => k.id === settings.knife);
@@ -147,8 +162,10 @@ export const choice = (settings, key) => CHOICES[key].find((o) => o.id === setti
 
 /** What is really being played. Zen is a switch above everything else: while it is on, nothing is counted and no run ends. */
 export const goalOf = (s) => (s.zen ? "free" : s.goal);
+/** Targets on a grid instead of bots, with or without Zen. An easter egg: the menu does not list this goal, only the code in secret.js leads to it. */
+export const isGrid = (s) => s.goal === "grid";
 /** When a run ends: after `seconds`, after `kills`, or never. */
-export const limits = (s) => ({ time: { seconds: s.seconds }, kills: { kills: s.kills }, warmup: { seconds: s.drill * s.drills } })[goalOf(s)] ?? {};
+export const limits = (s) => ({ time: { seconds: s.seconds }, kills: { kills: s.kills }, warmup: { seconds: s.drill * s.drills }, grid: { seconds: s.gridSeconds } })[goalOf(s)] ?? {};
 /** The adjustable number as the menu shows it: 45 s, 1:15, or a plain count of kills. */
 export function targetText(s) {
     const target = TARGETS[s.goal];
@@ -157,7 +174,7 @@ export function targetText(s) {
     if (!target.isTime) return String(value);
     return value < 60 ? `${value} s` : formatTime(value);
 }
-export const goalTitle = (s) => ({ time: `${s.seconds < 60 ? `${s.seconds} second` : formatTime(s.seconds)} sprint`, kills: `${s.kills} kill race` })[goalOf(s)] ?? (s.zen ? "Zen" : choice(s, "goal").label);
+export const goalTitle = (s) => ({ time: `${s.seconds < 60 ? `${s.seconds} second` : formatTime(s.seconds)} sprint`, kills: `${s.kills} kill race`, grid: "Gridshot" })[goalOf(s)] ?? (s.zen ? "Zen" : choice(s, "goal").label);
 
 const clamp = (value, { min, max }) => Math.min(max, Math.max(min, value));
 
@@ -171,6 +188,8 @@ export function sanitize(raw) {
     // Zen used to be one of the goals.
     out.zen = raw?.zen === true || raw?.goal === "zen";
     if (Number.isInteger(raw?.bots)) out.bots = clamp(raw.bots, BOTS);
+    if (isGrid({ ...raw })) out.goal = raw.goal;
+    if (Number.isInteger(raw?.gridTargets)) out.gridTargets = clamp(raw.gridTargets, GRID_TARGETS);
     if (Number.isInteger(raw?.drills)) out.drills = clamp(raw.drills, DRILLS);
     for (const target of Object.values(TARGETS)) if (Number.isInteger(raw?.[target.key])) out[target.key] = clamp(raw[target.key], target);
     return out;
@@ -183,6 +202,7 @@ export function applyButton(settings, buttonId) {
     if (kind === "zen") return { ...settings, zen: !settings.zen };
     if (kind === "rule" && TOGGLES.includes(key)) return { ...settings, [key]: value === "on" };
     if (kind === "bots") return sanitize({ ...settings, bots: Number(key) });
+    if (kind === "targets") return sanitize({ ...settings, gridTargets: Number(key) });
     if (kind === "drills") return sanitize({ ...settings, drills: Number(key) });
     if (kind === "target") {
         const target = TARGETS[settings.goal], change = { less: -target?.step, more: target?.step, muchless: -target?.leap, muchmore: target?.leap }[key];
@@ -203,6 +223,7 @@ export const feedback = (s) => (s.zen ? { hud: "off", points: "off", keys: "off"
 /** Personal bests are only comparable between runs with the same difficulty. */
 export const bestKey = (s) => {
     const target = TARGETS[s.goal]?.key;
+    if (isGrid(s)) return [s.goal, s.weapon, s.grid, s.ball, s.gridTargets, s.noreload ? "noreload" : "reload", ...(s[target] === DEFAULTS[target] ? [] : [`${target}${s[target]}`])].join("/");
     return [s.goal, s.weapon, s.goal === "warmup" ? "drills" : s.movement, s.speed, s.sector, s.covers, s.bots, s.armor ? "armor" : "bare", s.headshot ? "hs" : "any", s.noreload ? "noreload" : "reload",
         // Only what differs from the first version of the map is added, which keeps the records set back then.
         ...(s.platform === "raised" ? [] : [s.platform]), ...(target && s[target] !== DEFAULTS[target] ? [`${target}${s[target]}`] : []), ...(s.goal === "warmup" && s.drills !== DEFAULTS.drills ? [`drills${s.drills}`] : [])].join("/");

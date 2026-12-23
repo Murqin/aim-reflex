@@ -1,4 +1,4 @@
-import { BOTS, CHOICES, KNIVES, TOGGLES } from "../src/settings.js";
+import { BOTS, CHOICES, GRID_TARGETS, KNIVES, TOGGLES } from "../src/settings.js";
 import { CHART_BARS } from "../src/history.js";
 import { CAUSES } from "../src/misses.js";
 import { KEYS } from "../src/keys.js";
@@ -20,11 +20,13 @@ const row = (name, body, { id = "", cls = "" } = {}) => `<Panel${id && ` id="${i
 const range = ({ min, max }) => Array.from({ length: max - min + 1 }, (_, i) => min + i);
 const tile = (id, { label, icon }, cls) => `<Button id="${id}" class="Tile ${cls}"><Image class="TileIcon" src="s2r://panorama/images/icons/equipment/${icon}.vsvg" /><Label class="TileLabel" text="${label}" /></Button>`;
 const tiles = (list, prefix, cls) => `<Panel class="Tiles">${list.map((o) => tile(`${prefix}${o.id}`, o, cls)).join("")}</Panel>`;
-const heading = (title, aside = "", cls = "") => `<Panel class="Heading ${cls}"><Label class="HeadingText" text="${title}" />${aside && `<Label class="Aside" text="${aside}" />`}</Panel>`;
+const heading = (title, aside = "") => `<Panel class="Heading"><Label class="HeadingText" text="${title}" />${aside && `<Label class="Aside" text="${aside}" />`}</Panel>`;
 const page = (name, ...body) => `<Panel id="page_${name}" class="Page">${body.join("\n\t\t\t\t\t\t")}</Panel>`;
 const stat = (name, label, suffix = "") =>
     `<Panel class="Stat Stat_${name}"><Label class="StatValue" text="{s:${name}}${suffix}" /><Label class="StatLabel" text="${label}" /></Panel>`;
 const misses = `<Panel class="Averages">${CAUSES.map((c) => stat(c.id, c.label)).join("")}</Panel><Label class="Tip" text="{s:tip}" />`;
+/** Hidden while targets on a grid take the place of the bots. */
+const botsOnly = (...body) => `<Panel class="Section BotsOnly">${body.join("")}</Panel>`;
 const swatch = (id, label, cls) => `<Button id="${id}" class="Swatch ${cls}"><Label text="${label}" /></Button>`;
 const hexPad = `<Panel id="hex" class="HexCode"><Label text="{s:hex}" /></Panel>${[...HEX_KEYS, "back"].map((k) => button(`hex__${k}`, k === "back" ? "Del" : k, "HexKey")).join("")}`;
 const weeks = Array.from({ length: WEEKS }, (_, w) => `<Panel class="Week"><Panel id="month_${w}" class="Month"><Label text="{s:month}" /></Panel>${WEEKDAYS.map((_, d) => `<Button id="day__${w * 7 + d}" class="Day" />`).join("")}</Panel>`).join("");
@@ -65,19 +67,22 @@ export function layoutXml() {
 					${page("training",
                         row("Goal", words("goal"), { cls: "Calms" }),
                         row("{s:title}", target, { id: "target", cls: "Calms" }),
-                        row("Bots", range(BOTS).map((n) => word(`bots__${n}`, n)).join("")),
-                        row("Movement", words("movement"), { id: "movement" }),
+                        row("Bots", range(BOTS).map((n) => word(`bots__${n}`, n)).join(""), { cls: "BotsOnly" }),
+                        row("Targets at once", range(GRID_TARGETS).map((n) => word(`targets__${n}`, n)).join(""), { cls: "GridOnly" }),
+                        row("Grid", words("grid"), { cls: "GridOnly" }),
+                        row("Target size", words("ball"), { cls: "GridOnly" }),
+                        row("Movement", words("movement"), { id: "movement", cls: "BotsOnly" }),
                         row("Drills", `${range(DRILLS).map((n) => word(`drills__${n}`, n)).join("")}<Label class="Aside" text="${[0, 1, 2, 3].map((i) => movementLabel(stageOf(i).movement)).join(", ").toLowerCase()}, repeat" />`, { id: "drills" }),
-                        row("Speed", words("speed")),
+                        row("Speed", words("speed"), { cls: "BotsOnly" }),
                         row("Your team", words("team")),
-                        row("Characters", words("look")),
-                        ...TOGGLES.map((t) => row(RULES[t], word(`rule__${t}__on`, "On") + word(`rule__${t}__off`, "Off"))))}
+                        row("Characters", words("look"), { cls: "BotsOnly" }),
+                        ...TOGGLES.map((t) => row(RULES[t], word(`rule__${t}__on`, "On") + word(`rule__${t}__off`, "Off"), t === "noreload" ? {} : { cls: "BotsOnly" })))}
 					${page("arena",
                         `<Panel class="Pictures">${pictures}</Panel>`,
                         `<Panel id="tints" class="Tints">${heading("Arena color", "or type #RRGGBB in chat")}<Panel class="Swatches">${TINTS.map((t) => swatch(`tint__${t.id}`, t.label, `Tint_${t.id}`)).join("")}</Panel><Panel class="HexRow">${hexPad}</Panel></Panel>`,
-                        row("Bots come from", words("sector")),
-                        row("Your position", words("platform")),
-                        row("Covers", words("covers")))}
+                        row("Bots come from", words("sector"), { cls: "BotsOnly" }),
+                        row("Your position", words("platform"), { cls: "BotsOnly" }),
+                        row("Covers", words("covers"), { cls: "BotsOnly" }))}
 					${page("loadout",
                         heading("Rifles"), tiles(rifles, "set__weapon__", "WeaponTile"),
                         heading("Pistols and SMGs"), tiles(others, "set__weapon__", "WeaponTile"),
@@ -88,8 +93,7 @@ export function layoutXml() {
 							${heading("Kills per minute", "newest run on the right")}
 							<Panel class="ChartArea"><Panel class="Chart">${bars}</Panel><Label class="ChartEmpty" text="No runs with these settings yet." /></Panel>
 							<Label class="ChartText" text="A run counts from 10 kills on. Timed runs count when you finish them." />
-							${heading("Where your misses go", "", "MissTitle")}
-							${misses}
+							${botsOnly(heading("Where your misses go"), misses)}
 						</Panel>`)}
 					${page("calendar", `<Panel id="calendar" class="History">
 							${heading("Your last year in the arena")}
@@ -108,12 +112,14 @@ export function layoutXml() {
                         `<Panel class="Swatches Accents">${ACCENTS.map((a) => swatch(`set__accent__${a.id}`, a.label, `Ac_${a.id}`)).join("")}</Panel>`)}
 				</Panel>`)}
 			<Panel class="Foot">
-				<Panel id="summary" class="Summary"><Label text="{s:weapon}, {s:setup}" /></Panel>
 				<Panel class="FootRow">
 					${button("menu_start", "START", "Primary")}
 					<Button id="zen" class="Zen"><Panel class="ZenText"><Label class="ZenName" text="ZEN" /><Label class="ZenNote" text="No score, no clock, no sounds, no warnings." /></Panel><Panel class="Switch"><Panel class="Knob" /></Panel></Button>
 				</Panel>
-				<Label class="Hint" text="USE (E): menu     !r in chat: restart     !zen in chat: Zen" />
+				<Panel class="HintRow">
+					<Label class="Hint" text="USE (E): menu     !r in chat: restart     !zen in chat: Zen" />
+					<Panel id="summary" class="Summary"><Label class="Hint" text="{s:weapon}, {s:setup}" /></Panel>
+				</Panel>
 			</Panel>
 		</Panel>
 
@@ -125,10 +131,7 @@ export function layoutXml() {
 					${stat("time", "Time")}${stat("kills", "Kills")}${stat("kpm", "Kills/min")}${stat("headshots", "Headshots", "%")}${stat("accuracy", "Accuracy", "%")}${stat("reaction", "Reaction")}${stat("beststreak", "Best streak")}${stat("escapes", "Escaped")}
 				</Panel>
 				<Panel class="Stages">${heading("Points per drill")}<Panel class="Averages">${range(DRILLS).map((n) => `<Panel id="stage_${n - 1}" class="Stat"><Label class="StatValue" text="{s:score}" /><Label class="StatLabel" text="${movementLabel(stageOf(n - 1).movement)}" /></Panel>`).join("")}</Panel></Panel>
-				${heading("Where your hits landed")}
-				<Panel class="Averages">${stat("head", "Head")}${stat("body", "Body")}${stat("limbs", "Arms and legs")}</Panel>
-				${heading("Where your misses went")}
-				${misses}`)}
+				${botsOnly(heading("Where your hits landed"), `<Panel class="Averages">${stat("head", "Head")}${stat("body", "Body")}${stat("limbs", "Arms and legs")}</Panel>`, heading("Where your misses went"), misses)}`)}
 			<Panel class="Foot"><Panel class="FootRow">${button("results_again", "PLAY AGAIN", "Primary")}${button("results_menu", "Settings", "Ghost")}</Panel></Panel>
 		</Panel>
 	</Panel>

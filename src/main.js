@@ -1,6 +1,6 @@
 import { Instance, Console, Entities, CSDamageTypes, CSGearSlot, CSHitGroup, CSInputs, CSPlayerPawn } from "cs_script/point_script";
 import { PLATFORM } from "./layout.js";
-import { sanitize, applyButton, bestKey, choice, knife, feedback, limits, goalOf, goalTitle, COSMETIC, ATMOSPHERES, PAGES } from "./settings.js";
+import { sanitize, applyButton, bestKey, choice, knife, feedback, limits, goalOf, goalTitle, isGrid, COSMETIC, ATMOSPHERES, PAGES } from "./settings.js";
 import { createStats, recordShot, settleShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "./stats.js";
 import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from "./score.js";
 import { botControllers, setBotCount, setBotTeam, castBots, updateBots, redeployBots, onBotKilled, isVanishing, forgetBot, botPositions, liveTargets } from "./bots.js";
@@ -12,6 +12,8 @@ import { paintScene } from "./scene.js";
 import { typeHex, isHex, hexFromChat } from "./tint.js";
 import { addPlay, dayNumber } from "./activity.js";
 import { ADDON } from "./release.js";
+import { CODE, CODE_KEYS, followCode } from "./secret.js";
+import { clearGrid, keepGrid, paintGrid, shootGrid, gridPositions } from "./targets.js";
 import { setPlatform, standingHeight, lowestHeight } from "./platform.js";
 import { updateEdge } from "./edge.js";
 import { setCovers, updateCovers } from "./covers.js";
@@ -38,6 +40,8 @@ let typedHex = "";
 /** Play that is not in the calendar yet. Saving writes to the disk, so it is collected first. */
 let unsaved = { seconds: 0, kills: 0 }, lastActionAt = -Infinity;
 const PAUSE = 20, SAVE_EVERY = 60;
+/** Keys of the secret code entered so far, and the goal to go back to when it is entered again. */
+let codeProgress = 0, goalBefore = "free";
 /** The arena trains one person; anyone else who joins shares the platform but not the statistics. */
 let trainee;
 
@@ -55,7 +59,9 @@ function load() {
     const current = ATMOSPHERES.find((a) => Instance.GetMapName().endsWith(a.map));
     if (current) settings.atmosphere = current.id;
 }
-const save = () => sandboxed || Instance.SetSaveData(JSON.stringify({ settings, bests, history, activity }));
+/** The hidden mode is not remembered, so nothing gives it away the next time the map is loaded. */
+const remembered = () => (isGrid(settings) ? { ...settings, goal: goalBefore } : settings);
+const save = () => sandboxed || Instance.SetSaveData(JSON.stringify({ settings: remembered(), bests, history, activity }));
 
 function applyServerRules() {
     // bot_stop is a cheat convar; without it the bots would follow their own AI instead of the script.
@@ -123,7 +129,7 @@ function applySettings() {
     Console.ServerCommand(`sv_infinite_ammo ${settings.noreload ? 1 : 2}`);
     Console.ServerCommand(`mp_damage_headshot_only ${settings.headshot ? 1 : 0}`);
     setBotTeam(settings);
-    setBotCount(settings.bots);
+    setBotCount(isGrid(settings) ? 0 : settings.bots);
 }
 
 /** The marks belong to the engine and stay visible on every wall, also in Mono where bullets leave no hole. */
@@ -143,8 +149,11 @@ function closeRun() {
     if (addRun(history, bestKey(settings), summary)) save();
 }
 
-/** The settings as they are played: the warm-up picks the movement itself. */
-const played = () => (goalOf(settings) === "warmup" ? { ...settings, movement: stageOf(stage).movement } : settings);
+/** The settings as they are played: the warm-up picks the movement itself, and nothing may stand in front of the grid. */
+function played() {
+    if (isGrid(settings)) return { ...settings, platform: "raised", covers: "off" };
+    return goalOf(settings) === "warmup" ? { ...settings, movement: stageOf(stage).movement } : settings;
+}
 
 function announceStage() {
     if (goalOf(settings) === "warmup") showBanner(slot(), `${stage + 1} / ${settings.drills}   ${stageOf(stage).label}`, Instance.GetGameTime());
@@ -165,8 +174,8 @@ function advanceWarmup(elapsed) {
 function moveArena() {
     paintScene(settings);
     if (!areMoversReady) return;
-    setPlatform(settings.platform, Instance.GetGameTime());
-    setCovers(settings.covers);
+    setPlatform(played().platform, Instance.GetGameTime());
+    setCovers(played().covers);
 }
 
 function startRun() {
@@ -181,7 +190,8 @@ function startRun() {
         placeOnPlatform(pawn);
         equip();
     }
-    redeployBots(played(), runTime);
+    clearGrid();
+    if (!isGrid(settings)) redeployBots(played(), runTime);
     if (!trainee) return;
     showResults(slot(), false);
     announceStage();
@@ -209,7 +219,23 @@ function finishRun() {
 function clock() {
     const { elapsed } = summarize(stats, runTime);
     if (goalOf(settings) === "warmup") return stageTimeLeft(elapsed, settings);
-    return goalOf(settings) === "time" ? settings.seconds - elapsed : elapsed;
+    const { seconds } = limits(settings);
+    return seconds ? seconds - elapsed : elapsed;
+}
+
+/** Into the hidden mode and back out of it. Any goal in the menu leads out as well. */
+function toggleGrid() {
+    if (isGrid(settings)) return changeSettings({ ...settings, goal: goalBefore });
+    goalBefore = settings.goal;
+    changeSettings({ ...settings, goal: "grid" });
+    showBanner(slot(), "GRIDSHOT", Instance.GetGameTime());
+}
+
+function watchCode(pawn) {
+    codeProgress = followCode(codeProgress, CODE_KEYS.filter((key) => pawn.WasInputJustPressed(CSInputs[key])));
+    if (codeProgress < CODE.length) return;
+    codeProgress = 0;
+    toggleGrid();
 }
 
 function think() {
@@ -234,10 +260,12 @@ function think() {
     updateNotes(slot(), now);
     trackPlay(now, dt);
     if (isMenuOpen(slot())) return;
+    if (pawn?.IsAlive() && !isResultsOpen(slot())) watchCode(pawn);
     runTime += dt;
-    if (areMoversReady) updateCovers(settings.covers, runTime, botPositions());
+    if (areMoversReady) updateCovers(played().covers, runTime, botPositions());
     if (!finished) {
-        updateBots(played(), runTime, dt, (bot) => {
+        if (isGrid(settings)) keepGrid(settings, runTime);
+        else updateBots(played(), runTime, dt, (bot) => {
             lastHits.delete(bot);
             // Counts as the suicide of the bot, not as a kill of the player.
             if (feedback(settings).isCalm) return bot.Kill();
@@ -282,6 +310,7 @@ function changeSettings(next) {
     if (previous.knife !== next.knife) swapKnife();
     if (previous.tint !== next.tint) paintScene(settings);
     if (previous.look !== next.look) castBots(settings);
+    if (previous.accent !== next.accent) paintGrid(settings);
     if (feedback(previous).impacts !== feedback(next).impacts) applyImpacts();
     if (previous.atmosphere !== next.atmosphere) {
         closeRun();
@@ -296,7 +325,7 @@ function changeSettings(next) {
         // A side seats ten, so with ten bots the last one only fits in once the player has left.
         setBotTeam(settings);
     }
-    if (previous.covers !== next.covers || previous.platform !== next.platform) moveArena();
+    if (previous.covers !== next.covers || previous.platform !== next.platform || isGrid(previous) !== isGrid(next)) moveArena();
     startRun();
     drawProgress();
 }
@@ -405,12 +434,25 @@ Instance.OnGunFire(({ weapon }) => {
     }
 });
 
+/** Unlike with bots a miss ends the streak: on a grid the next target is always in sight. */
+function shootTarget(eye, impact) {
+    const since = shootGrid(settings, eye, impact, runTime);
+    if (since === undefined) return breakStreak(stats);
+    refundShot(stats);
+    recordHit(stats);
+    const reaction = recordReaction(stats, since, runTime);
+    recordKill(stats, false, runTime);
+    showPoints(slot(), applyPoints(stats, killPoints({ reaction, streak: stats.streak })), "HIT", Instance.GetGameTime());
+    if (feedback(settings).hitsound === "on") Entities.FireInput({ name: "sound_hit", input: "StartSound" });
+}
+
 /** Runs before the damage of the same bullet is dealt, so a cause noted here is dropped again if the bullet turns out to hit. */
 Instance.OnBulletImpact(({ weapon, position }) => {
     const pawn = traineePawn();
     // A bullet that goes through something reports every surface; the first one is where it was aimed.
     if (finished || !pawn || weapon.GetOwner() !== pawn || stats.shotLanded || stats.impactSeen) return;
     stats.impactSeen = true;
+    if (isGrid(settings)) return shootTarget(pawn.GetEyePosition(), position);
     const targets = [...liveTargets()].map(([s, bot]) => ({ head: bot.GetEyePosition(), feet: bot.GetAbsOrigin(), velocity: bot.GetAbsVelocity(), isHidden: !isSighted(s) }));
     const { x, y } = pawn.GetAbsVelocity();
     const isMoving = !choice(settings, "weapon").isMobile && isUnsteady({ speed: Math.hypot(x, y), isScoped: pawn.IsScoped(), isAirborne: !pawn.GetGroundEntity() });
@@ -454,6 +496,7 @@ Console.RegisterCheatCommand("arena_click", (args) => {
     else if (args.trim().startsWith("hex__")) pressHexKey(args.trim().slice(5));
     else if (args.trim().startsWith("day__")) drawDay(slot(), activity, Number(args.trim().slice(5)));
     else if (args.trim().startsWith("tab__")) showPage(slot(), args.trim().slice(5));
+    else if (args.trim() === "grid") toggleGrid();
     else if (args.trim() === "menu") toggleMenu(!isMenuOpen(slot()));
     else if (args.trim() === "start") { toggleMenu(false); startRun(); }
 });
@@ -474,5 +517,5 @@ Console.RegisterCheatCommand("arena_sandbox", (args) => {
     }
 });
 Console.RegisterCheatCommand("arena_status", () => {
-    Console.Log(`[arena] ${JSON.stringify({ settings, stats: summarize(stats, runTime), clock: formatTime(clock()), finished, sighted: [...liveTargets()].filter(([s]) => isSighted(s)).map(([s, p]) => [s, ...Object.values(p.GetEyePosition()).map((v) => Math.round(v * 10) / 10)]), view: traineePawn()?.GetEyeAngles(), eye: traineePawn()?.GetEyePosition(), team: trainee?.GetTeamNumber(), looks: botControllers().map((c) => [c.GetTeamNumber(), c.GetPlayerPawn()?.IsAlive(), c.GetPlayerPawn()?.GetModelName().match(/[^/]+(?=\.vmdl)/)?.[0]]), bots: botPositions().map((p) => [Math.round(p.x), Math.round(p.y), Math.round(p.z)]) })}`);
+    Console.Log(`[arena] ${JSON.stringify({ settings, stats: summarize(stats, runTime), clock: formatTime(clock()), finished, sighted: isGrid(settings) ? gridPositions(settings).map((p, i) => [i, p.x, p.y, p.z]) : [...liveTargets()].filter(([s]) => isSighted(s)).map(([s, p]) => [s, ...Object.values(p.GetEyePosition()).map((v) => Math.round(v * 10) / 10)]), view: traineePawn()?.GetEyeAngles(), eye: traineePawn()?.GetEyePosition(), team: trainee?.GetTeamNumber(), looks: botControllers().map((c) => [c.GetTeamNumber(), c.GetPlayerPawn()?.IsAlive(), c.GetPlayerPawn()?.GetModelName().match(/[^/]+(?=\.vmdl)/)?.[0]]), bots: botPositions().map((p) => [Math.round(p.x), Math.round(p.y), Math.round(p.z)]) })}`);
 });

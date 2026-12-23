@@ -2,17 +2,19 @@ import fs from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createStats, recordShot, settleShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "../src/stats.js";
-import { DEFAULTS, CHOICES, KNIVES, TOGGLES, TARGETS, BOTS, sanitize, applyButton, bestKey, feedback, limits, goalOf, goalTitle, targetText, COSMETIC } from "../src/settings.js";
+import { DEFAULTS, CHOICES, KNIVES, TOGGLES, TARGETS, BOTS, GRID_TARGETS, sanitize, applyButton, bestKey, feedback, limits, goalOf, goalTitle, targetText, isGrid, COSMETIC } from "../src/settings.js";
 import { PLATFORM, BAYS, COVERS, COLUMNS, GATES, COURT, COVER, PLANTER, BREACH_RADIUS, WARNING_LINE } from "../src/layout.js";
 import { BEHAVIORS, createBehavior } from "../src/behaviors.js";
 import { layoutXml, accentCss } from "../tools/ui.mjs";
-import { ACCENTS, ACCENT_CLASSES, accentClass } from "../src/accent.js";
+import { ACCENTS, ACCENT_CLASSES, accentClass, targetHex } from "../src/accent.js";
 import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from "../src/score.js";
 import { addRun, chart, CHART_BARS, CHART_STEPS, averageRuns } from "../src/history.js";
 import { CAUSES, classifyMiss, isUnsteady, explainMisses, addMisses } from "../src/misses.js";
 import { STAGES, DRILLS, stageOf, stageAt, stageTimeLeft } from "../src/warmup.js";
 import { TINTS, HEX_KEYS, typeHex, showHex, hexFromChat, hexToColor } from "../src/tint.js";
 import { CELLS, WEEKS, addPlay, calendar, dayNumber, describeDay, duration, firstDay, monthLabels, overview } from "../src/activity.js";
+import { cellPosition, pickCell, findHit } from "../src/grid.js";
+import { CODE, followCode } from "../src/secret.js";
 import { bundle } from "../tools/bundle.mjs";
 import { buildMeshData } from "../tools/vmap/mesh.mjs";
 import { box, prism, mat } from "../tools/vmap/shapes.mjs";
@@ -107,7 +109,7 @@ test("every button in the menu is understood by the script", () => {
     const ids = [...layoutXml().matchAll(/<Button id="([^"]+)"/g)].map((m) => m[1]);
     assert.equal(new Set(ids).size, ids.length);
     const options = ids.filter((id) => !/^(menu|results|tab|hex|day)_/.test(id));
-    assert.equal(options.length, Object.values(CHOICES).flat().length + TOGGLES.length * 2 + (KNIVES.length > 1 ? KNIVES.length : 0) + TINTS.length + DRILLS.max + BOTS.max + 1 + 4);
+    assert.equal(options.length, Object.values(CHOICES).flat().length + TOGGLES.length * 2 + (KNIVES.length > 1 ? KNIVES.length : 0) + TINTS.length + DRILLS.max + BOTS.max + GRID_TARGETS.max + 1 + 4);
     for (const id of options) assert.ok(applyButton(DEFAULTS, id), id);
     assert.equal(applyButton(DEFAULTS, "set__weapon__nope"), undefined);
 });
@@ -327,6 +329,8 @@ test("every accent the menu can ask for has its colours, and the default follows
     for (const { id } of CHOICES.atmosphere) assert.ok(ACCENT_CLASSES.includes(accentClass({ ...DEFAULTS, atmosphere: id })));
     for (const { id } of ACCENTS) assert.ok(ACCENT_CLASSES.includes(accentClass({ ...DEFAULTS, accent: id })));
     assert.equal(accentClass({ ...DEFAULTS, accent: "pink" }), "Accent_pink");
+    for (const { id } of CHOICES.atmosphere) assert.match(targetHex({ ...DEFAULTS, atmosphere: id }), /^[0-9a-f]{6}$/);
+    assert.equal(targetHex({ ...DEFAULTS, accent: "pink" }), "ff9ccd");
 });
 
 test("zen is a switch above the goal: it silences everything, ends no run and gives all choices back", () => {
@@ -471,4 +475,48 @@ test("the floor closes around the shaft of the platform without gaps or overlaps
     const top = floorWithPit(944, mat("floor"), mat("wall")).flat().filter((f) => f.points.every((p) => p[2] === 0));
     const hole = 8 * Math.tan(Math.PI / 8) * (PLATFORM.radius + 2) ** 2;
     assert.ok(Math.abs(top.reduce((sum, f) => sum + area(f.points), 0) - (1888 ** 2 - hole)) < 1);
+});
+
+test("the secret code opens only when it is entered in order, also after a false start or with two keys in one tick", () => {
+    const enter = (...ticks) => ticks.reduce((progress, keys) => followCode(progress, [keys].flat()), 0);
+    assert.equal(enter(...CODE), CODE.length);
+    assert.equal(enter("FORWARD", ...CODE), CODE.length);
+    assert.equal(enter("LEFT", "RIGHT", [], ...CODE.slice(0, 4), [], ...CODE.slice(4)), CODE.length);
+    assert.equal(enter("FORWARD", "FORWARD", "BACK", "BACK", ["RIGHT", "LEFT"], "LEFT", "RIGHT", "ATTACK2", "ATTACK"), CODE.length);
+    assert.equal(enter(...CODE.slice(0, 5), "LEFT", ...CODE.slice(5)), 0);
+    assert.equal(enter(...CODE.slice(0, 4), "FORWARD"), 1);
+});
+
+test("a target is hit wherever the bullet passes through its ball, and it moves to a free cell", () => {
+    const eye = { x: 20, y: -30, z: 112 };
+    for (const { value: side } of CHOICES.grid) {
+        const centers = Array.from({ length: side * side }, (_, i) => cellPosition(i, side)), radius = Math.max(...CHOICES.ball.map((b) => b.value));
+        assert.ok(centers.every((c) => c.z - radius > 0));
+        assert.ok(Math.hypot(centers[1].x - centers[0].x) > radius * 2, "balls overlap");
+        centers.forEach((c, i) => {
+            const wall = (dx) => ({ x: eye.x + (c.x + dx - eye.x) * 2, y: eye.y + (c.y - eye.y) * 2, z: eye.z + (c.z - eye.z) * 2 });
+            assert.equal(findHit({ eye, impact: wall(0), centers, radius: 8 }), i);
+            assert.equal(findHit({ eye, impact: wall(7), centers, radius: 8 }), i);
+            assert.equal(findHit({ eye, impact: wall(12), centers, radius: 8 }), -1);
+        });
+        const behind = { x: eye.x, y: -900, z: eye.z };
+        assert.equal(findHit({ eye, impact: behind, centers, radius }), -1);
+        assert.equal(findHit({ eye, impact: { ...eye, y: 100 }, centers, radius: 60 }), -1);
+    }
+    for (let i = 0; i < 50; i++) assert.ok(![0, 1, 2, 3, 4, 5].includes(pickCell([0, 1, 2, 3, 4, 5], 3)));
+});
+
+test("the grid is a goal with its own time and records, and Zen only takes its end away", () => {
+    const grid = { ...DEFAULTS, goal: "grid" }, press = (id) => applyButton(grid, id);
+    assert.deepEqual([isGrid(grid), limits(grid), targetText(grid), goalTitle(grid)], [true, { seconds: 60 }, "1:00", "Gridshot"]);
+    assert.deepEqual([isGrid(press("zen")), limits(press("zen"))], [true, {}]);
+    assert.deepEqual(limits(press("target__muchless")), { seconds: 50 });
+    assert.equal(press("target__muchless").seconds, DEFAULTS.seconds);
+    for (const id of ["targets__5", "set__grid__g5", "set__ball__small", "target__more", "set__weapon__awp"]) assert.notEqual(bestKey(press(id)), bestKey(grid), id);
+    for (const id of ["bots__9", "set__movement__rush", "set__covers__off", "rule__armor__off"]) assert.equal(bestKey(press(id)), bestKey(grid), id);
+    assert.equal(sanitize({ gridTargets: 99 }).gridTargets, GRID_TARGETS.max);
+    assert.ok(!/gridshot|set__goal__grid/i.test(layoutXml()), "the menu gives the easter egg away");
+    assert.equal(applyButton(DEFAULTS, "set__goal__grid"), undefined);
+    assert.ok(isGrid(press("bots__9")) && !isGrid(press("set__goal__time")));
+    assert.deepEqual(sanitize(grid), grid);
 });

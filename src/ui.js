@@ -1,5 +1,5 @@
 import { Entities, CustomHudLayout, CSInputs } from "cs_script/point_script";
-import { BOTS, CHOICES, KNIVES, PAGES, TOGGLES, TARGETS, choice, feedback, goalOf, goalTitle, targetText } from "./settings.js";
+import { BOTS, CHOICES, GRID_TARGETS, KNIVES, PAGES, TOGGLES, TARGETS, choice, feedback, goalOf, goalTitle, isGrid, targetText } from "./settings.js";
 import { formatTime } from "./stats.js";
 import { chart, averageRuns, CHART_STEPS } from "./history.js";
 import { addMisses, explainMisses } from "./misses.js";
@@ -89,10 +89,13 @@ export function drawSettings(slot, settings) {
     for (const name of ACCENT_CLASSES) setClass(slot, "skin", name, name === accentClass(settings));
     for (const key of TOGGLES) for (const state of ["on", "off"]) setClass(slot, `rule__${key}__${state}`, "Selected", settings[key] === (state === "on"));
     for (let n = BOTS.min; n <= BOTS.max; n++) setClass(slot, `bots__${n}`, "Selected", n === settings.bots);
+    for (let n = GRID_TARGETS.min; n <= GRID_TARGETS.max; n++) setClass(slot, `targets__${n}`, "Selected", n === settings.gridTargets);
+    setClass(slot, "skin", "GridOn", isGrid(settings));
     setClass(slot, "zen", "Selected", settings.zen);
     for (const k of KNIVES) setClass(slot, `knife__${k.id}`, "Selected", settings.knife === k.id);
     setText(slot, "summary", "weapon", choice(settings, "weapon").label);
-    setText(slot, "summary", "setup", `${settings.bots} ${settings.bots === 1 ? "bot" : "bots"}, ${goalOf(settings) === "warmup" ? "" : `${choice(settings, "movement").label.toLowerCase()}, `}${goalTitle(settings).toLowerCase()}`);
+    const [count, noun] = isGrid(settings) ? [settings.gridTargets, "target"] : [settings.bots, "bot"], movement = isGrid(settings) || goalOf(settings) === "warmup" ? "" : `${choice(settings, "movement").label.toLowerCase()}, `;
+    setText(slot, "summary", "setup", `${count} ${noun}${count === 1 ? "" : "s"}, ${movement}${goalTitle(settings).toLowerCase()}`);
     const target = TARGETS[settings.goal];
     if (target) {
         setText(slot, "target", "title", target.title);
