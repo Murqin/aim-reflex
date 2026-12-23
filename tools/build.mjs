@@ -16,6 +16,7 @@ const GAME = `${CS2}/game/csgo_addons/${ADDON}`;
 
 const SCRIPT = `${CONTENT}/maps/scripts/arena.js`;
 const LAYOUT = `${CONTENT}/panorama/layout/custom_game/arena.xml`;
+const POSTPROCESS = ["aim_reflex", "aim_reflex_mono"].map((name) => `${CONTENT}/postprocess/${name}.vpost`);
 
 // Visibility changes nothing visually, so only the final build computes it. 4096 with VRad quality 2 took 57 minutes on an RTX 3060.
 const QUALITY = {
@@ -50,10 +51,21 @@ function writeMapIcons() {
     for (const { map } of ATMOSPHERES) fs.writeFileSync(`${CONTENT}/panorama/images/map_icons/map_icon_${map}.svg`, icon);
 }
 
+/** The colour grading starts from the template Valve installs with the tools. It is read from there because the file is not ours to publish. */
+function writePostprocess() {
+    const template = (name) => fs.readFileSync(`${CS2}/content/csgo_addons/addon_template/postprocess/${name}.vpost`, "utf8");
+    const linear = template("basic_linear_post"), exact = linear.replace(/m_flWhitePoint = [\d.]+/, "m_flWhitePoint = 1.489");
+    // With this white point the colour code picked in the menu comes out unchanged on screen.
+    if (exact === linear) throw new Error("basic_linear_post.vpost no longer has the expected white point");
+    fs.mkdirSync(path.dirname(POSTPROCESS[0]), { recursive: true });
+    [template("xxx_mapname_xxx"), exact].forEach((text, i) => fs.writeFileSync(POSTPROCESS[i], text));
+}
+
 function sync(isRelease) {
     fs.cpSync(`${ROOT}/addon/content`, CONTENT, { recursive: true });
     fs.cpSync(`${ROOT}/addon/game`, GAME, { recursive: true });
     writeMapIcons();
+    writePostprocess();
     for (const f of [SCRIPT, LAYOUT]) fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.writeFileSync(LAYOUT, layoutXml());
     const script = bundle(`${ROOT}/src/main.js`), marker = "const IS_RELEASE = false";
@@ -67,9 +79,9 @@ async function compileAssets() {
         for (const d of fs.readdirSync(`${GAME}/panorama/${dir}`, { recursive: true, withFileTypes: true }))
             if (/\.(vsvg|vxml)_c$/.test(d.name)) fs.rmSync(path.join(d.parentPath, d.name));
     const list = fs.readdirSync(`${ROOT}/addon/content`, { recursive: true, withFileTypes: true })
-        .filter((d) => d.isFile() && /\.(js|xml|css|vmat|wav|vsndevts|vmdl|vpcf|vpost)$/.test(d.name))
+        .filter((d) => d.isFile() && /\.(js|xml|css|vmat|wav|vsndevts|vmdl|vpcf)$/.test(d.name))
         .map((d) => path.join(CONTENT, path.relative(`${ROOT}/addon/content`, d.parentPath), d.name));
-    fs.writeFileSync(`${ROOT}/build/assets.txt`, [SCRIPT, LAYOUT, ...list].join("\n"));
+    fs.writeFileSync(`${ROOT}/build/assets.txt`, [SCRIPT, LAYOUT, ...POSTPROCESS, ...list].join("\n"));
     await run("assets", "resourcecompiler.exe", ["-nop4", "-game", `${CS2}/game/csgo`, "-filelist", path.normalize(`${ROOT}/build/assets.txt`)]);
 }
 
