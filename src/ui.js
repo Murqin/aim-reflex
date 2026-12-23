@@ -101,8 +101,8 @@ export function drawSettings(slot, settings) {
         setText(slot, "target", "title", target.title);
         setText(slot, "target", "target", targetText(settings));
     }
-    setClass(slot, "target", "Unused", !target);
-    // The warm-up brings its own movements, so their order takes the place of the choice.
+    // The warm-up brings its own movements, so their order takes the place of the choice. In zen there are no drills, and their length goes with them.
+    setClass(slot, "target", "Unused", !target || (settings.goal === "warmup" && goalOf(settings) !== "warmup"));
     setClass(slot, "movement", "Unused", goalOf(settings) === "warmup");
     setClass(slot, "drills", "Unused", goalOf(settings) !== "warmup");
     for (let n = DRILLS.min; n <= DRILLS.max; n++) setClass(slot, `drills__${n}`, "Selected", n <= settings.drills);

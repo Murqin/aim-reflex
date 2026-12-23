@@ -58,6 +58,7 @@ function load() {
     // The loaded map decides, however it was started.
     const current = ATMOSPHERES.find((a) => Instance.GetMapName().endsWith(a.map));
     if (current) settings.atmosphere = current.id;
+    typedHex = settings.tint;
 }
 /** The hidden mode is not remembered, so nothing gives it away the next time the map is loaded. */
 const remembered = () => (isGrid(settings) ? { ...settings, goal: goalBefore } : settings);
@@ -344,7 +345,7 @@ function changeSettings(next) {
 }
 
 function pressHexKey(key) {
-    typedHex = typeHex(typedHex || settings.tint, key);
+    typedHex = typeHex(typedHex, key);
     if (isHex(typedHex)) changeSettings({ ...settings, tint: typedHex });
     else drawHex(slot(), typedHex);
 }
@@ -521,9 +522,11 @@ Console.RegisterCheatCommand("arena_sandbox", (args) => {
     } else if (sandboxed) {
         const original = JSON.parse(sandboxed);
         sandboxed = undefined;
-        changeSettings(sanitize(original.settings));
+        // The run of the test ends here and must not be filed among those of the player.
+        stats.closed = true;
         ({ bests, history, activity } = original);
         unsaved = { seconds: 0, kills: 0 };
+        changeSettings(sanitize(original.settings));
         startRun();
         save();
         toggleMenu(true);

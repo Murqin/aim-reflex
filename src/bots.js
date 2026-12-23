@@ -94,7 +94,12 @@ export function updateBots(settings, now, dt, onBreach) {
         const pawn = controller.GetPlayerPawn();
         if (!pawn || controller.GetTeamNumber() < 2) continue;
         const brain = brains.get(controller.GetPlayerSlot());
-        if (!brain || (brain.respawnAt === undefined && !pawn.IsAlive())) {
+        // A side can have its spawn points on the platform, so whoever just joined must not wait there next to the player.
+        if (!brain) {
+            deploy(controller, settings, now);
+            continue;
+        }
+        if (brain.respawnAt === undefined && !pawn.IsAlive()) {
             onBotKilled(controller, now);
             continue;
         }

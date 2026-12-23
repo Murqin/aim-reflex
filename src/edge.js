@@ -1,5 +1,5 @@
 import { Entities } from "cs_script/point_script";
-import { PLATFORM, EDGE_PANELS, HULL } from "./layout.js";
+import { PLATFORM, EDGE_PANELS, hullReach } from "./layout.js";
 
 /** The barrier starts to glow this far from the point where the player is stopped. */
 const NOTICE = 34;
@@ -22,8 +22,8 @@ export function updateEdge(position, height, isHidden) {
         placedAt = height;
         for (const p of panels) p.Teleport({ position: { ...p.GetAbsOrigin(), z: height } });
     }
-    EDGE_PANELS.forEach(({ nx, ny }, i) => {
-        const gap = PLATFORM.clip - HULL - (position.x * nx + position.y * ny);
+    EDGE_PANELS.forEach((side, i) => {
+        const gap = PLATFORM.clip - hullReach(side) - (position.x * side.nx + position.y * side.ny);
         // Rounded so standing still sends nothing over the network.
         const alpha = isHidden ? 0 : Math.round(Math.min(1, Math.max(0, 1 - gap / NOTICE)) * 16) * 15;
         if (alpha === alphas[i]) return;

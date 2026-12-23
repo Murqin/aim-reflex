@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createStats, recordShot, settleShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "../src/stats.js";
 import { DEFAULTS, CHOICES, KNIVES, TOGGLES, TARGETS, BOTS, GRID_TARGETS, sanitize, applyButton, bestKey, feedback, limits, goalOf, goalTitle, targetText, isGrid, COSMETIC } from "../src/settings.js";
-import { PLATFORM, BAYS, COVERS, COLUMNS, GATES, COURT, COVER, PLANTER, BREACH_GAP, WARNING_LINE, HULL, rimGap } from "../src/layout.js";
+import { PLATFORM, BAYS, COVERS, COLUMNS, GATES, COURT, COVER, PLANTER, EDGE_PANELS, BREACH_GAP, WARNING_LINE, HULL, hullReach, rimGap } from "../src/layout.js";
 import { BEHAVIORS, createBehavior } from "../src/behaviors.js";
 import { layoutXml, accentCss } from "../tools/ui.mjs";
 import { ACCENTS, ACCENT_CLASSES, accentClass, targetHex } from "../src/accent.js";
@@ -536,4 +536,16 @@ test("the menu shows the newest updates that fit, and none of them gives the eas
     assert.ok(changeNote(many[0]).includes("[*]a\n"));
     assert.ok(layoutXml(many.slice(0, 1)).includes('id="tab__updates"') && layoutXml(many.slice(0, 1)).includes('id="page_updates"'));
     assert.ok(!layoutXml([]).includes("updates"), "an empty page is not offered");
+});
+
+test("a body meets every side of the platform with the part that is closest to it", () => {
+    const corners = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, y]) => [x * HULL, y * HULL]);
+    for (const side of EDGE_PANELS) assert.ok(Math.abs(hullReach(side) - Math.max(...corners.map(([x, y]) => x * side.nx + y * side.ny))) < 1e-9);
+});
+
+test("an emptied colour code stays empty and the next digit starts a new one", () => {
+    let typed = DEFAULTS.tint;
+    for (let i = 0; i < 9; i++) typed = typeHex(typed, "back");
+    assert.equal(typed, "");
+    assert.equal(typeHex(typed, "A"), "A");
 });

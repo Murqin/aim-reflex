@@ -9,8 +9,10 @@ export const PLATFORM = { radius: 136, height: 48, clip: 116, lip: 0.5, pit: 40 
 export const EDGE_PANELS = Array.from({ length: 8 }, (_, i) => ({ name: `edge_${i}`, nx: Math.cos((i / 8) * 2 * Math.PI), ny: Math.sin((i / 8) * 2 * Math.PI) }));
 /** Half the width of the box a player or bot collides with. */
 export const HULL = 16;
+/** How far that box reaches towards one of the eight sides. It never turns, so at a diagonal one its corner comes first. */
+export const hullReach = ({ nx, ny }) => HULL * (Math.abs(nx) + Math.abs(ny));
 /** Free floor between the body of a bot and the rim of the platform or its pit. */
-export const rimGap = ({ x, y }) => Math.max(...EDGE_PANELS.map(({ nx, ny }) => x * nx + y * ny - HULL * (Math.abs(nx) + Math.abs(ny)))) - PLATFORM.radius;
+export const rimGap = ({ x, y }) => Math.max(...EDGE_PANELS.map((side) => x * side.nx + y * side.ny - hullReach(side))) - PLATFORM.radius;
 /** Bots with less than this left have reached the player: one more step and they would stand over the pit. Not zero, because collisions keep bodies a hair apart. */
 export const BREACH_GAP = 2;
 /** Half-width of the square drawn on the floor. A rushing bot that crosses it turns orange: the last chance to shoot it. */
