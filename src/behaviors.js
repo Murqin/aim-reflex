@@ -1,4 +1,4 @@
-import { BAYS, COLUMNS, COVER, COVERS, GATES, BREACH_RADIUS, WARNING_LINE } from "./layout.js";
+import { BAYS, COLUMNS, COVER, COVERS, GATES, BREACH_GAP, WARNING_LINE, rimGap } from "./layout.js";
 
 const between = (a, b) => a + Math.random() * (b - a);
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
@@ -26,7 +26,7 @@ function rush(world) {
     return {
         spawn: bay,
         step(position) {
-            if (Math.hypot(position.x, position.y) < BREACH_RADIUS) return { breached: true };
+            if (rimGap(position) < BREACH_GAP) return { breached: true };
             if (route.length > 1 && distance(position, route[0]) < 28) route.shift();
             return { ...route[0], danger: Math.min(1, Math.max(0, (WARNING_LINE - Math.max(Math.abs(position.x), Math.abs(position.y))) / 80)) };
         },

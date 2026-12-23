@@ -6,9 +6,10 @@ import { DRILLS, stageOf } from "../src/warmup.js";
 import { TINTS, HEX_KEYS } from "../src/tint.js";
 import { WEEKS, WEEKDAYS, SHADES } from "../src/activity.js";
 import { ACCENTS, ATMOSPHERE_ACCENTS } from "../src/accent.js";
+import { recentUpdates } from "../src/updates.js";
 
 const RULES = { armor: "Armor", headshot: "Headshot only", noreload: "No reload" };
-const TABS = { training: "Training", arena: "Arena", loadout: "Loadout", progress: "Progress", calendar: "Calendar", display: "Display" };
+const TABS = { training: "Training", arena: "Arena", loadout: "Loadout", progress: "Progress", calendar: "Calendar", display: "Display", updates: "Updates" };
 const KNIVES_PER_ROW = Math.ceil(KNIVES.length / 3);
 const isSidearm = (w) => ["deagle", "usps", "glock", "p250"].includes(w.id), isSmg = (w) => ["mp9", "mac10"].includes(w.id);
 
@@ -34,11 +35,10 @@ const weekdays = `<Panel class="Weekdays">${WEEKDAYS.map((name, d) => `<Label cl
 const legend = `<Panel class="Legend"><Label text="Less" /><Panel class="Day" />${SHADES.map((_, i) => `<Panel class="Day L${i + 1}" />`).join("")}<Label text="More" /></Panel>`;
 const keyRow = (...ids) => `<Panel class="KeyRow">${KEYS.filter((k) => ids.includes(k.id)).map((k) => `<Panel id="key_${k.id}" class="Key Key_${k.id}"><Label text="${k.label}" /></Panel>`).join("")}</Panel>`;
 const movementLabel = (id) => CHOICES.movement.find((m) => m.id === id).label;
-/** Blurred arena, carbon fibre on top of it, content on top of that. */
-const sheet = (id, body) => `<Panel id="${id}" class="Sheet"><Panel class="Glass" /><Panel class="Carbon" /><Panel class="Inner">${body}</Panel>`;
+const sheet = (id, body) => `<Panel id="${id}" class="Sheet"><Panel class="Inner">${body}</Panel>`;
 
 /** Generated from the option list, so the menu can never offer something the script does not understand. */
-export function layoutXml() {
+export function layoutXml(updates = recentUpdates()) {
     const target = `${button("target__muchless", "-10", "Step")}${button("target__less", "-1", "Step")}<Panel class="Counter"><Label text="{s:target}" /></Panel>${button("target__more", "+1", "Step")}${button("target__muchmore", "+10", "Step")}`;
     const bars = Array.from({ length: CHART_BARS }, (_, i) => `<Panel id="bar_${i}" class="Bar${i === CHART_BARS - 1 ? " Newest" : ""}" />`).join("");
     const pictures = CHOICES.atmosphere.map((a) => `<Button id="set__atmosphere__${a.id}" class="Picture"><Image class="PictureImage" src="file://{images}/custom_game/atmosphere_${a.id}.png" /><Label class="PictureLabel" text="${a.label}" /></Button>`).join("");
@@ -60,7 +60,7 @@ export function layoutXml() {
 		${sheet("menu", `
 				<Panel class="Top">
 					<Panel class="Logo"><Image class="LogoPart" src="file://{images}/custom_game/logo_letters.svg" /><Image class="LogoPart LogoMark" src="file://{images}/custom_game/logo_mark.svg" /></Panel>
-					<Panel class="Tabs">${Object.entries(TABS).map(([id, label]) => button(`tab__${id}`, label, "Tab")).join("")}</Panel>
+					<Panel class="Tabs">${Object.entries(TABS).filter(([id]) => id !== "updates" || updates.length).map(([id, label]) => button(`tab__${id}`, label, "Tab")).join("")}</Panel>
 					${button("menu_close", "Close", "Close")}
 				</Panel>
 				<Panel class="Pages">
@@ -110,6 +110,7 @@ export function layoutXml() {
                         row("Bullet marks", words("impacts"), { cls: "Calms" }),
                         heading("Menu color", "Atmosphere changes with the arena, the others are the HUD colors of the game"),
                         `<Panel class="Swatches Accents">${ACCENTS.map((a) => swatch(`set__accent__${a.id}`, a.label, `Ac_${a.id}`)).join("")}</Panel>`)}
+					${updates.length ? page("updates", ...updates.map((u) => heading(u.title, u.date) + u.notes.map((n) => `<Label class="Note" text="${n}" />`).join(""))) : ""}
 				</Panel>`)}
 			<Panel class="Foot">
 				<Panel class="FootRow">

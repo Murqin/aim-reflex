@@ -7,8 +7,12 @@ export const WALL = 1056;
 export const PLATFORM = { radius: 136, height: 48, clip: 116, lip: 0.5, pit: 40 };
 /** Glowing panels that reveal the invisible wall around the platform, one per side, with their outward normal. */
 export const EDGE_PANELS = Array.from({ length: 8 }, (_, i) => ({ name: `edge_${i}`, nx: Math.cos((i / 8) * 2 * Math.PI), ny: Math.sin((i / 8) * 2 * Math.PI) }));
-/** Bots that get this close to the centre have reached the player. */
-export const BREACH_RADIUS = 225;
+/** Half the width of the box a player or bot collides with. */
+export const HULL = 16;
+/** Free floor between the body of a bot and the rim of the platform or its pit. */
+export const rimGap = ({ x, y }) => Math.max(...EDGE_PANELS.map(({ nx, ny }) => x * nx + y * ny - HULL * (Math.abs(nx) + Math.abs(ny)))) - PLATFORM.radius;
+/** Bots with less than this left have reached the player: one more step and they would stand over the pit. Not zero, because collisions keep bodies a hair apart. */
+export const BREACH_GAP = 2;
 /** Half-width of the square drawn on the floor. A rushing bot that crosses it turns orange: the last chance to shoot it. */
 export const WARNING_LINE = 364;
 

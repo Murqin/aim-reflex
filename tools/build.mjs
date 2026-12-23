@@ -6,6 +6,7 @@ import { bundle } from "./bundle.mjs";
 import { accentCss, layoutXml } from "./ui.mjs";
 import { buildArena, mapName, THEMES } from "./vmap/arena.mjs";
 import { ATMOSPHERES } from "../src/settings.js";
+import { changeNote, UPDATES } from "../src/updates.js";
 
 const ADDON = "aim_reflex_modern";
 const CS2 = process.env.CS2_PATH ?? "C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive";
@@ -116,6 +117,8 @@ if (!["all", "assets", "map"].includes(target) || !QUALITY[quality] || !THEMES[t
 }
 fs.mkdirSync(`${ROOT}/build`, { recursive: true });
 sync(isRelease);
+// Ready to paste into the upload form, so that the Workshop and the menu say the same.
+if (isRelease && UPDATES.length) fs.writeFileSync(`${ROOT}/build/changenote.txt`, changeNote(UPDATES[0]));
 // One after the other: the map compiler builds missing materials too and would write the same files.
 if (target !== "map") await compileAssets();
 if (target !== "assets") await compileMap(quality, theme);

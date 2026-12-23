@@ -3,6 +3,7 @@ import { DRILLS } from "./warmup.js";
 import { TINTS, isHex } from "./tint.js";
 import { formatTime } from "./stats.js";
 import { ACCENTS } from "./accent.js";
+import { UPDATES } from "./updates.js";
 
 // Single definition of every option. The menu markup is generated from it and the script validates against it.
 
@@ -145,7 +146,7 @@ export const TARGETS = {
 };
 
 export const TOGGLES = ["armor", "headshot", "noreload"];
-export const PAGES = ["training", "arena", "loadout", "progress", "calendar", "display"];
+export const PAGES = ["training", "arena", "loadout", "progress", "calendar", "display", ...(UPDATES.length ? ["updates"] : [])];
 // The engine seats at most ten players per team.
 export const BOTS = { min: 1, max: 10 };
 /** Even the smallest grid needs a free cell for the target that was just hit. */

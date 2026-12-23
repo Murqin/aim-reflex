@@ -110,6 +110,9 @@ function equip() {
     pawn.SetHasHelmet(true);
 }
 
+/** The last knife that was handed out straight into the hand. */
+let drawnKnife;
+
 /** Draws the new knife right away, so it can be seen while choosing. */
 function swapKnife() {
     const pawn = traineePawn();
@@ -117,8 +120,17 @@ function swapKnife() {
     const old = pawn.FindWeaponBySlot(CSGearSlot.KNIFE);
     if (old) pawn.DestroyWeapon(old);
     giveKnife(pawn);
-    const drawn = pawn.FindWeaponBySlot(CSGearSlot.KNIFE);
-    if (drawn) pawn.SwitchToWeapon(drawn);
+    drawnKnife = pawn.FindWeaponBySlot(CSGearSlot.KNIFE);
+    if (drawnKnife) pawn.SwitchToWeapon(drawnKnife);
+}
+
+/**
+ * A knife that is converted in its sheath, as at the start of a run or after a death, shows up as a black standard knife on the screen of the player.
+ * Only one that goes straight into the hand gets its real look, so it is handed out again when it is first drawn. It keeps the look from then on.
+ */
+function refreshKnife(pawn) {
+    const active = pawn.GetActiveWeapon();
+    if (active && active !== drawnKnife && active === pawn.FindWeaponBySlot(CSGearSlot.KNIFE)) swapKnife();
 }
 
 function placeOnPlatform(pawn) {
@@ -254,6 +266,7 @@ function think() {
         if (!pawn.IsNoclipping() && (Math.hypot(p.x, p.y) > PLATFORM.radius + 20 || p.z < lowestHeight(now) - 24)) placeOnPlatform(pawn);
         updateEdge(p, standingHeight(now), pawn.IsNoclipping() || feedback(settings).isCalm);
         drawKeys(slot(), pawn);
+        refreshKnife(pawn);
         if (pawn.WasInputJustPressed(CSInputs.USE) && !isResultsOpen(slot())) toggleMenu(!isMenuOpen(slot()));
     }
 

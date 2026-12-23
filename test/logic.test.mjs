@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createStats, recordShot, settleShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "../src/stats.js";
 import { DEFAULTS, CHOICES, KNIVES, TOGGLES, TARGETS, BOTS, GRID_TARGETS, sanitize, applyButton, bestKey, feedback, limits, goalOf, goalTitle, targetText, isGrid, COSMETIC } from "../src/settings.js";
-import { PLATFORM, BAYS, COVERS, COLUMNS, GATES, COURT, COVER, PLANTER, BREACH_RADIUS, WARNING_LINE } from "../src/layout.js";
+import { PLATFORM, BAYS, COVERS, COLUMNS, GATES, COURT, COVER, PLANTER, BREACH_GAP, WARNING_LINE, HULL, rimGap } from "../src/layout.js";
 import { BEHAVIORS, createBehavior } from "../src/behaviors.js";
 import { layoutXml, accentCss } from "../tools/ui.mjs";
 import { ACCENTS, ACCENT_CLASSES, accentClass, targetHex } from "../src/accent.js";
@@ -16,6 +16,7 @@ import { CELLS, WEEKS, addPlay, calendar, dayNumber, describeDay, duration, firs
 import { cellPosition, pickCell, findHit } from "../src/grid.js";
 import { CODE, followCode } from "../src/secret.js";
 import { bundle } from "../tools/bundle.mjs";
+import { UPDATES, recentUpdates, changeNote } from "../src/updates.js";
 import { buildMeshData } from "../tools/vmap/mesh.mjs";
 import { box, prism, mat } from "../tools/vmap/shapes.mjs";
 import { floorWithPit } from "../tools/vmap/pit.mjs";
@@ -118,7 +119,13 @@ test("a rushing bot warns before it reaches the player", () => {
     const bot = createBehavior("rush", { sector: "front", isRaised: () => true, isTaken: () => false });
     assert.equal(bot.step({ x: 0, y: WARNING_LINE + 5 }, 0).danger, 0);
     assert.equal(bot.step({ x: 0, y: WARNING_LINE - 40 }, 0).danger, 0.5);
-    assert.equal(bot.step({ x: 0, y: BREACH_RADIUS - 1 }, 0).breached, true);
+    // Straight on and at a corner of its body, up to the very rim.
+    const straight = PLATFORM.radius + HULL, diagonal = PLATFORM.radius * Math.SQRT1_2 + HULL;
+    for (const [x, y] of [[0, straight], [diagonal, diagonal]]) {
+        assert.ok(Math.abs(rimGap({ x, y })) < 0.001);
+        assert.equal(bot.step({ x, y: y + 1 }, 0).breached, true);
+        assert.equal(bot.step({ x, y: y + 20 }, 0).breached, undefined);
+    }
 });
 
 test("every knife can be picked and none changes the difficulty", () => {
@@ -169,7 +176,7 @@ test("rushing bots reach the platform without running into raised covers", () =>
         const { trail, breached } = simulate("rush", "full", true, 12);
         assert.ok(breached);
         assertClear(trail, 15, "rush");
-        assert.ok(Math.hypot(trail.at(-1).x, trail.at(-1).y) < BREACH_RADIUS + 5);
+        assert.ok(rimGap(trail.at(-1)) < BREACH_GAP + 5);
     }
 });
 
@@ -195,7 +202,7 @@ test("the 90 degree sector keeps every bot on the screen, also with all spots ta
         for (const raised of [true, false])
             for (let i = 0; i < 100; i++) {
                 const { trail } = simulate(movement, "quarter", raised, 6);
-                const out = trail.find((p) => Math.hypot(p.x, p.y) > BREACH_RADIUS + 5 && Math.abs(Math.atan2(p.x, p.y)) > (50 * Math.PI) / 180);
+                const out = trail.find((p) => Math.hypot(p.x, p.y) > 230 && Math.abs(Math.atan2(p.x, p.y)) > (50 * Math.PI) / 180);
                 assert.ok(!out, out && `${movement} bot at ${Math.round(out.x)},${Math.round(out.y)}`);
             }
     const crowded = createBehavior("peek", { sector: "quarter", isRaised: () => true, isTaken: () => true });
@@ -519,4 +526,14 @@ test("the grid is a goal with its own time and records, and Zen only takes its e
     assert.equal(applyButton(DEFAULTS, "set__goal__grid"), undefined);
     assert.ok(isGrid(press("bots__9")) && !isGrid(press("set__goal__time")));
     assert.deepEqual(sanitize(grid), grid);
+});
+
+test("the menu shows the newest updates that fit, and none of them gives the easter egg away", () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({ title: String(i), notes: ["a", "b", "c"] }));
+    assert.deepEqual(recentUpdates(many).map((u) => u.title), ["0", "1", "2", "3"].slice(0, recentUpdates(many).length));
+    assert.ok(recentUpdates(many).length < 5);
+    for (const { title, date, notes } of UPDATES) for (const text of [title, date, ...notes]) assert.ok(text.length <= 100 && !/["<>&{}]|grid ?shot|konami|secret|hidden|easter/i.test(text), text);
+    assert.ok(changeNote(many[0]).includes("[*]a\n"));
+    assert.ok(layoutXml(many.slice(0, 1)).includes('id="tab__updates"') && layoutXml(many.slice(0, 1)).includes('id="page_updates"'));
+    assert.ok(!layoutXml([]).includes("updates"), "an empty page is not offered");
 });

@@ -1,7 +1,6 @@
 import { Entities } from "cs_script/point_script";
-import { PLATFORM, EDGE_PANELS } from "./layout.js";
+import { PLATFORM, EDGE_PANELS, HULL } from "./layout.js";
 
-const HULL = 16;
 /** The barrier starts to glow this far from the point where the player is stopped. */
 const NOTICE = 34;
 const EDGE_COLOR = { r: 255, g: 138, b: 43 };
