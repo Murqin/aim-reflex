@@ -32,7 +32,7 @@ const weekdays = `<Panel class="Weekdays">${WEEKDAYS.map((name, d) => `<Label cl
 const legend = `<Panel class="Legend"><Label text="Less" /><Panel class="Day" />${SHADES.map((_, i) => `<Panel class="Day L${i + 1}" />`).join("")}<Label text="More" /></Panel>`;
 const keyRow = (...ids) => `<Panel class="KeyRow">${KEYS.filter((k) => ids.includes(k.id)).map((k) => `<Panel id="key_${k.id}" class="Key Key_${k.id}"><Label text="${k.label}" /></Panel>`).join("")}</Panel>`;
 const movementLabel = (id) => CHOICES.movement.find((m) => m.id === id).label;
-/** Blurred arena, carbon fibre on top of it, content on top of that. The rest of the screen stays clear: that is where the arena is. */
+/** Blurred arena, carbon fibre on top of it, content on top of that. */
 const sheet = (id, body) => `<Panel id="${id}" class="Sheet"><Panel class="Glass" /><Panel class="Carbon" /><Panel class="Inner">${body}</Panel>`;
 
 /** Generated from the option list, so the menu can never offer something the script does not understand. */
@@ -58,9 +58,9 @@ export function layoutXml() {
 		${sheet("menu", `
 				<Panel class="Top">
 					<Panel class="Logo"><Image class="LogoPart" src="file://{images}/custom_game/logo_letters.svg" /><Image class="LogoPart LogoMark" src="file://{images}/custom_game/logo_mark.svg" /></Panel>
+					<Panel class="Tabs">${Object.entries(TABS).map(([id, label]) => button(`tab__${id}`, label, "Tab")).join("")}</Panel>
 					${button("menu_close", "Close", "Close")}
 				</Panel>
-				<Panel class="Tabs">${Object.entries(TABS).map(([id, label]) => button(`tab__${id}`, label, "Tab")).join("")}</Panel>
 				<Panel class="Pages">
 					${page("training",
                         row("Goal", words("goal"), { cls: "Calms" }),

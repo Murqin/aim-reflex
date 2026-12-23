@@ -11,11 +11,13 @@ Label {
     color: #ece8e0;
 }
 
-/* The sheet on the left: blurred arena, carbon fibre, content */
+/* The sheet in the middle: blurred arena, carbon fibre, content */
 
 .Sheet {
-    width: 940px;
-    height: 100%;
+    width: 1200px;
+    height: 860px;
+    horizontal-align: center;
+    vertical-align: center;
     visibility: collapse;
     opacity: 0;
     transition-property: opacity;
@@ -46,18 +48,19 @@ Label {
 .Inner {
     width: 100%;
     height: 100%;
-    padding: 54px 64px 0px 76px;
+    padding: 40px 60px 0px 60px;
     flow-children: down;
 }
 
 .Top {
     width: 100%;
-    height: 104px;
+    height: 80px;
+    margin-bottom: 26px;
 }
 
 .Logo {
-    width: 226px;
-    height: 104px;
+    width: 174px;
+    height: 80px;
 }
 
 .LogoPart {
@@ -72,7 +75,8 @@ Label {
 
 .Close {
     horizontal-align: right;
-    padding: 4px 0px 4px 20px;
+    vertical-align: bottom;
+    padding: 4px 0px 0px 20px;
 }
 
 .Close:hover Label {
@@ -80,14 +84,13 @@ Label {
 }
 
 .Tabs {
-    width: 100%;
-    margin-top: 34px;
-    margin-bottom: 18px;
+    margin-left: 224px;
+    vertical-align: bottom;
     flow-children: right;
 }
 
 .Tab {
-    padding: 4px 30px 4px 0px;
+    padding: 4px 32px 0px 0px;
 }
 
 .Tab Label {
@@ -118,7 +121,7 @@ Label {
 
 .Row {
     width: 100%;
-    height: 55px;
+    height: 51px;
     flow-children: right;
     border-top: 1px solid #ffffff20;
 }
@@ -130,7 +133,7 @@ Label {
 }
 
 .RowName {
-    width: 196px;
+    width: 224px;
     vertical-align: center;
     font-size: 24px;
     color: #a8a298;
@@ -206,7 +209,7 @@ Label {
 .Foot {
     width: 100%;
     vertical-align: bottom;
-    padding: 0px 64px 34px 76px;
+    padding: 0px 60px 28px 60px;
     flow-children: down;
 }
 
@@ -334,7 +337,7 @@ Label {
 
 .Picture {
     width: fill-parent-flow( 1 );
-    height: 112px;
+    height: 142px;
     margin-right: 8px;
     border: 3px solid #00000000;
     brightness: 0.62;
@@ -437,7 +440,7 @@ Label {
 }
 
 .HexKey {
-    width: 37px;
+    width: 46px;
     height: 40px;
 }
 
@@ -463,7 +466,7 @@ Label {
 }
 
 .Tile {
-    width: 114px;
+    width: 154px;
 }
 
 .Tile:hover {
@@ -612,19 +615,19 @@ Label {
 }
 
 .Weekday {
-    height: 14px;
-    font-size: 14px;
+    height: 19px;
+    font-size: 15px;
     color: #a8a298;
 }
 
 .Week {
-    width: 14px;
+    width: 19px;
     flow-children: down;
     overflow: noclip;
 }
 
 .Month {
-    width: 14px;
+    width: 19px;
     height: 24px;
     overflow: noclip;
 }
@@ -636,9 +639,9 @@ Label {
 }
 
 .Day {
-    width: 12px;
-    height: 12px;
-    margin: 0px 2px 2px 0px;
+    width: 16px;
+    height: 16px;
+    margin: 0px 3px 3px 0px;
     background-color: #ffffff20;
 }
 
@@ -686,7 +689,7 @@ Button.Day.Selected {
 /* Results */
 
 #results .Inner {
-    padding-top: 74px;
+    padding-top: 36px;
 }
 
 .Subtitle {
@@ -695,12 +698,12 @@ Button.Day.Selected {
 }
 
 .Score {
-    font-size: 104px;
+    font-size: 92px;
     font-weight: bold;
 }
 
 .BestLine {
-    margin-bottom: 22px;
+    margin-bottom: 14px;
     flow-children: right;
 }
 
