@@ -1,12 +1,15 @@
 // Plays the map through the game console the way a person would: picks a visible bot, moves the crosshair to its head,
 // taps once and lets the recoil settle. Then checks what the script reports.
-// usage: playtest.mjs [--shots <prefix>] [seconds] [menu button id]...
+// usage: playtest.mjs [--human] [--shots <prefix>] [seconds] [menu button id]...
+// With --human it reacts late, misjudges the distance and corrects itself like an average player. Use it to judge the scoring.
 // With --shots it saves <prefix>_kill, _escape, _mid and _end screenshots.
 // The console serves one client at a time, so screenshots have to be requested from here.
 import net from "node:net";
 import { collectScreenshot, discardScreenshots } from "./screenshot.mjs";
 
 const args = process.argv.slice(2);
+const isHuman = args.includes("--human");
+if (isHuman) args.splice(args.indexOf("--human"), 1);
 const prefix = args[0] === "--shots" ? args.splice(0, 2)[1] : undefined;
 const [seconds = "15", ...buttons] = args;
 const socket = net.connect(29000, "127.0.0.1");
@@ -75,6 +78,8 @@ async function look() {
     if (at - begin > Number(seconds) * 500) await capture("mid");
     before = last;
     last = { ...s, at };
+    for (const slot of seenSince.keys()) if (!s.sighted.some((t) => t[0] === slot)) seenSince.delete(slot);
+    for (const [slot] of s.sighted) if (!seenSince.has(slot)) seenSince.set(slot, at);
     return last;
 }
 
@@ -86,9 +91,44 @@ function aimAt(slot, lead) {
     const dx = move(1) - last.eye.x, dy = move(2) - last.eye.y, dz = move(3) - last.eye.z;
     return { yaw: (Math.atan2(dy, dx) * 180) / Math.PI, pitch: (-Math.atan2(dz, Math.hypot(dx, dy)) * 180) / Math.PI };
 }
+/** Normally distributed around 0. */
+const noise = (sigma) => sigma * Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+const HUMAN = { reaction: 0.27, reactionSpread: 0.06, moveBase: 0.08, movePerBit: 0.07, headSize: 1, distanceError: 0.09, tremor: 0.3, corrections: 3, good: 0.55, rest: [260, 460] };
+/** Moment each visible bot came into view. */
+const seenSince = new Map();
+
+/**
+ * One attempt at a target: notice it, flick towards it, correct the rest, fire. A flick takes longer the further it goes (Fitts's law)
+ * and lands off by a share of the distance. Returns false when the target was lost on the way.
+ */
+async function aimLikeHuman(slot, isKnown) {
+    const readyAt = isKnown ? 0 : seenSince.get(slot) + 1000 * Math.max(0.17, HUMAN.reaction + noise(HUMAN.reactionSpread));
+    while (Date.now() < readyAt) { await look(); await sleep(8); }
+    for (let i = 0, off; i < HUMAN.corrections; i++) {
+        const first = aimAt(slot, 0.03);
+        if (!first) return false;
+        if (off < HUMAN.good) return true;
+        const from = { ...last.view }, distance = Math.hypot(turnTo(from.yaw, first.yaw), first.pitch - from.pitch);
+        const spread = () => noise(HUMAN.distanceError * distance + HUMAN.tremor), error = { yaw: spread(), pitch: spread() * 0.6 };
+        const duration = 1000 * (HUMAN.moveBase + HUMAN.movePerBit * Math.log2(1 + distance / HUMAN.headSize)), begun = Date.now();
+        // The eyes follow a moving bot, so the flick ends where the bot is by then and not where it was.
+        for (let t = 0; t < 1; ) {
+            await look();
+            const target = aimAt(slot, 0.03);
+            if (!target) return false;
+            t = Math.min(1, (Date.now() - begun) / duration);
+            const s = t ** 3 * (10 - 15 * t + 6 * t * t);
+            point({ yaw: from.yaw + (turnTo(from.yaw, target.yaw) + error.yaw) * s, pitch: from.pitch + (target.pitch + error.pitch - from.pitch) * s });
+            await sleep(6);
+        }
+        off = Math.hypot(error.yaw, error.pitch);
+    }
+    return true;
+}
 const turnTo = (from, to) => ((to - from + 540) % 360) - 180;
 const point = ({ yaw, pitch }) => send(`setang ${pitch.toFixed(3)} ${yaw.toFixed(3)} 0`);
 
+let engaged;
 while (Date.now() < end) {
     await look();
     if (last.finished) break;
@@ -98,6 +138,19 @@ while (Date.now() < end) {
         const near = [...last.bots].sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]))[0];
         if (near) point({ pitch: 2, yaw: last.view.yaw + Math.max(-12, Math.min(12, turnTo(last.view.yaw, (Math.atan2(near[1], near[0]) * 180) / Math.PI))) });
         await sleep(25);
+        continue;
+    }
+    if (isHuman) {
+        const kills = last.stats.kills;
+        // Whoever was missed is still being watched, so only a new target costs the reaction time.
+        if (!(await aimLikeHuman(choice.slot, engaged === choice.slot))) continue;
+        engaged = choice.slot;
+        send("+attack");
+        await sleep(30);
+        send("-attack");
+        const rested = Date.now() + HUMAN.rest[0] + Math.random() * (HUMAN.rest[1] - HUMAN.rest[0]);
+        while (Date.now() < rested) { await look(); await sleep(20); }
+        if (last.stats.kills > kills) engaged = undefined;
         continue;
     }
     let from = { ...last.view }, target = aimAt(choice.slot, 0.02);
