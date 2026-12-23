@@ -17,7 +17,7 @@ Switch between them from the menu.
 [*]Stand on the raised platform, fight at eye level, or sink into a pit and look up at them
 [*]Play as CT or T. The bots take the other side and look like random official agents, or all the same if you prefer
 [*]Covers that stay up, stay down, or rise and drop while you play
-[*]13 weapons, armor on or off, headshot only, no reload
+[*]14 weapons, armor on or off, headshot only, no reload, spawn protection
 [/list]
 
 [h2]See yourself improve[/h2]

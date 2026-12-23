@@ -9,10 +9,12 @@ const RESPAWN_DELAY = 0.45;
 const VANISH_TIME = 0.4;
 const WARNING_COLOR = { r: 255, g: 138, b: 43 };
 const PLAIN_COLOR = { r: 255, g: 255, b: 255, a: 255 };
+/** Tinted, so a protected bot can be told from one that can be shot. See-through bots break up into specks at this distance. */
+const PROTECTED_COLOR = { r: 90, g: 150, b: 255, a: 255 };
 const blend = (from, to, t) => ({ r: Math.round(from.r + (to.r - from.r) * t), g: Math.round(from.g + (to.g - from.g) * t), b: Math.round(from.b + (to.b - from.b) * t), a: 255 });
 const BOT_WEAPON = "weapon_ak47";
 
-/** @type {Map<number, { behavior: any, velocity: {x: number, y: number}, progressAt: number, last: {x: number, y: number}, respawnAt?: number, vanishAt?: number }>} */
+/** @type {Map<number, { behavior: any, velocity: {x: number, y: number}, progressAt: number, last: {x: number, y: number}, respawnAt?: number, vanishAt?: number, protectedUntil?: number }>} */
 const brains = new Map();
 
 export const botControllers = () => Instance.GetAllPlayerControllers().filter((c) => c.IsConnected() && c.IsBot());
@@ -50,13 +52,14 @@ function deploy(controller, settings, now) {
     pawn.SetModel(nextLook(choice(settings, "team").enemy));
     pawn.DestroyWeapons();
     pawn.GiveNamedItem(BOT_WEAPON, true);
-    paint(pawn, PLAIN_COLOR);
+    const protection = choice(settings, "protection").value;
+    paint(pawn, protection ? PROTECTED_COLOR : PLAIN_COLOR);
     pawn.SetHealth(100);
     pawn.SetArmor(settings.armor ? 100 : 0);
     pawn.SetHasHelmet(settings.armor);
     const { x, y } = behavior.spawn;
     pawn.Teleport({ position: { x, y, z: 2 }, velocity: { x: 0, y: 0, z: 0 } });
-    brains.set(controller.GetPlayerSlot(), { behavior, velocity: { x: 0, y: 0 }, progressAt: now, last: { x, y } });
+    brains.set(controller.GetPlayerSlot(), { behavior, velocity: { x: 0, y: 0 }, progressAt: now, last: { x, y }, protectedUntil: protection ? now + protection : undefined });
 }
 
 /** Picks who appears from now on. Bots that are already on the court keep their look until they come back. */
@@ -72,15 +75,18 @@ export function onBotKilled(controller, now) {
     brains.set(controller.GetPlayerSlot(), { behavior: undefined, velocity: { x: 0, y: 0 }, progressAt: now, last: { x: 0, y: 0 }, respawnAt: now + RESPAWN_DELAY });
 }
 
-/** A bot that already reached the player is gone; hitting its fading body must not count. */
-export const isVanishing = (controller) => brains.get(controller.GetPlayerSlot())?.vanishAt !== undefined;
+/** A bot that already reached the player is gone, so hitting its fading body must not count. One that has just appeared can be protected. */
+export function isUntouchable(controller) {
+    const brain = brains.get(controller.GetPlayerSlot());
+    return brain?.vanishAt !== undefined || brain?.protectedUntil !== undefined;
+}
 
 /** Every bot that can be shot right now, by player slot. */
 export function liveTargets() {
     const out = new Map();
     for (const c of botControllers()) {
         const pawn = c.GetPlayerPawn();
-        if (pawn?.IsAlive() && brains.get(c.GetPlayerSlot())?.behavior && !isVanishing(c)) out.set(c.GetPlayerSlot(), pawn);
+        if (pawn?.IsAlive() && brains.get(c.GetPlayerSlot())?.behavior && !isUntouchable(c)) out.set(c.GetPlayerSlot(), pawn);
     }
     return out;
 }
@@ -113,6 +119,11 @@ export function updateBots(settings, now, dt, onBreach) {
             if (left <= 0) deploy(controller, settings, now);
             else paint(pawn, { ...(isCalm ? PLAIN_COLOR : WARNING_COLOR), a: Math.round(255 * left) });
             continue;
+        }
+
+        if (now >= brain.protectedUntil) {
+            brain.protectedUntil = undefined;
+            paint(pawn, PLAIN_COLOR);
         }
 
         const position = pawn.GetAbsOrigin();

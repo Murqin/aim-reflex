@@ -11,7 +11,7 @@ import { recentUpdates } from "../src/updates.js";
 const RULES = { armor: "Armor", headshot: "Headshot only", noreload: "No reload" };
 const TABS = { training: "Training", arena: "Arena", loadout: "Loadout", progress: "Progress", calendar: "Calendar", display: "Display", updates: "Updates" };
 const KNIVES_PER_ROW = Math.ceil(KNIVES.length / 3);
-const isSidearm = (w) => ["deagle", "usps", "glock", "p250"].includes(w.id), isSmg = (w) => ["mp9", "mac10"].includes(w.id);
+const isSidearm = (w) => ["deagle", "p2000", "usps", "glock", "p250"].includes(w.id), isSmg = (w) => ["mp9", "mac10"].includes(w.id);
 
 const button = (id, label, cls) => `<Button id="${id}" class="${cls}"><Label text="${label}" /></Button>`;
 const word = (id, label) => button(id, label, "Choice");
@@ -74,6 +74,7 @@ export function layoutXml(updates = recentUpdates()) {
                         row("Movement", words("movement"), { id: "movement", cls: "BotsOnly" }),
                         row("Drills", `${range(DRILLS).map((n) => word(`drills__${n}`, n)).join("")}<Label class="Aside" text="${[0, 1, 2, 3].map((i) => movementLabel(stageOf(i).movement)).join(", ").toLowerCase()}, repeat" />`, { id: "drills" }),
                         row("Speed", words("speed"), { cls: "BotsOnly" }),
+                        row("Spawn protection", words("protection"), { cls: "BotsOnly" }),
                         row("Your team", words("team")),
                         row("Characters", words("look"), { cls: "BotsOnly" }),
                         ...TOGGLES.map((t) => row(RULES[t], word(`rule__${t}__on`, "On") + word(`rule__${t}__off`, "Off"), t === "noreload" ? {} : { cls: "BotsOnly" })))}

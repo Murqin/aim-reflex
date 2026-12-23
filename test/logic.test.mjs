@@ -141,6 +141,8 @@ test("personal bests are separated by difficulty", () => {
     assert.notEqual(bestKey(DEFAULTS), bestKey({ ...DEFAULTS, headshot: true }));
     assert.equal(bestKey(DEFAULTS), bestKey({ ...DEFAULTS, hud: "off" }));
     assert.notEqual(bestKey(DEFAULTS), bestKey({ ...DEFAULTS, platform: "flat" }));
+    const keys = CHOICES.protection.map((o) => bestKey(applyButton(DEFAULTS, `set__protection__${o.id}`)));
+    assert.equal(new Set(keys).size, keys.length);
 });
 
 const simulate = (movement, sector, raised, seconds) => {

@@ -17,6 +17,7 @@ export const WEAPONS = [
     { id: "galil", label: "Galil AR", icon: "galilar", item: "weapon_galilar" },
     { id: "famas", label: "FAMAS", icon: "famas", item: "weapon_famas" },
     { id: "deagle", label: "Desert Eagle", icon: "deagle", item: "weapon_deagle" },
+    { id: "p2000", label: "P2000", icon: "hkp2000", item: "weapon_hkp2000" },
     { id: "usps", label: "USP-S", icon: "usp_silencer", item: "weapon_usp_silencer" },
     { id: "glock", label: "Glock-18", icon: "glock", item: "weapon_glock" },
     { id: "p250", label: "P250", icon: "p250", item: "weapon_p250" },
@@ -71,6 +72,13 @@ export const CHOICES = {
         { id: "slow", label: "Slow", value: 150 },
         { id: "normal", label: "Normal", value: 215 },
         { id: "fast", label: "Fast", value: 250 },
+    ],
+    /** Seconds a bot cannot be hurt after it appears. */
+    protection: [
+        { id: "off", label: "Off", value: 0 },
+        { id: "half", label: "0.5 s", value: 0.5 },
+        { id: "one", label: "1 s", value: 1 },
+        { id: "two", label: "2 s", value: 2 },
     ],
     sector: [
         { id: "quarter", label: "90°" },
@@ -153,7 +161,7 @@ export const BOTS = { min: 1, max: 10 };
 export const GRID_TARGETS = { min: 1, max: 6 };
 
 export const DEFAULTS = {
-    atmosphere: "day", weapon: "ak47", knife: "own", tint: "8E939A", movement: "mixed", speed: "normal", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full", hitsound: "on", points: "on", keys: "off", impacts: "off", team: "ct", look: "agents", accent: "auto", zen: false,
+    atmosphere: "day", weapon: "ak47", knife: "own", tint: "8E939A", movement: "mixed", speed: "normal", protection: "off", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full", hitsound: "on", points: "on", keys: "off", impacts: "off", team: "ct", look: "agents", accent: "auto", zen: false,
     armor: true, headshot: false, noreload: false, bots: 6, seconds: 60, kills: 100, drill: 45, drills: 4,
     grid: "g3", ball: "normal", gridTargets: 3, gridSeconds: 60,
 };
@@ -227,5 +235,5 @@ export const bestKey = (s) => {
     if (isGrid(s)) return [s.goal, s.weapon, s.grid, s.ball, s.gridTargets, s.noreload ? "noreload" : "reload", ...(s[target] === DEFAULTS[target] ? [] : [`${target}${s[target]}`])].join("/");
     return [s.goal, s.weapon, s.goal === "warmup" ? "drills" : s.movement, s.speed, s.sector, s.covers, s.bots, s.armor ? "armor" : "bare", s.headshot ? "hs" : "any", s.noreload ? "noreload" : "reload",
         // Only what differs from the first version of the map is added, which keeps the records set back then.
-        ...(s.platform === "raised" ? [] : [s.platform]), ...(target && s[target] !== DEFAULTS[target] ? [`${target}${s[target]}`] : []), ...(s.goal === "warmup" && s.drills !== DEFAULTS.drills ? [`drills${s.drills}`] : [])].join("/");
+        ...(s.platform === "raised" ? [] : [s.platform]), ...(s.protection === "off" ? [] : [`protection-${s.protection}`]), ...(target && s[target] !== DEFAULTS[target] ? [`${target}${s[target]}`] : []), ...(s.goal === "warmup" && s.drills !== DEFAULTS.drills ? [`drills${s.drills}`] : [])].join("/");
 };

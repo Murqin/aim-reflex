@@ -2,7 +2,18 @@
  * What changed in each upload after the public release, newest first: { title, date: "23 Dec 2026", notes: ["One line each"] }.
  * The menu shows it, and the newest entry is also the change note on the Workshop. While it is empty the menu has no such page.
  */
-export const UPDATES = [];
+export const UPDATES = [
+    {
+        title: "Countdown music, P2000 and spawn protection",
+        date: "24 Dec 2026",
+        notes: [
+            "The ten second countdown music no longer plays during training",
+            "The map switches to Casual by itself when it is started in Deathmatch",
+            "New pistol: P2000",
+            "New setting: spawn protection for the bots, off or up to 2 seconds",
+        ],
+    },
+];
 
 /** Heights in the menu, in its own units: a heading with its margins, one line of text, and what fits above START. */
 const NOTE_HEADING = 53, NOTE_LINE = 28, NOTE_ROOM = 540;

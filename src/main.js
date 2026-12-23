@@ -1,9 +1,9 @@
-import { Instance, Console, Entities, CSDamageTypes, CSGearSlot, CSHitGroup, CSInputs, CSPlayerPawn } from "cs_script/point_script";
+import { Instance, Console, Entities, GameRules, CSDamageTypes, CSGearSlot, CSHitGroup, CSInputs, CSPlayerPawn } from "cs_script/point_script";
 import { PLATFORM } from "./layout.js";
 import { sanitize, applyButton, bestKey, choice, knife, feedback, limits, goalOf, goalTitle, isGrid, COSMETIC, ATMOSPHERES, PAGES } from "./settings.js";
 import { createStats, recordShot, settleShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "./stats.js";
 import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from "./score.js";
-import { botControllers, setBotCount, setBotTeam, castBots, updateBots, redeployBots, onBotKilled, isVanishing, forgetBot, botPositions, liveTargets } from "./bots.js";
+import { botControllers, setBotCount, setBotTeam, castBots, updateBots, redeployBots, onBotKilled, isUntouchable, forgetBot, botPositions, liveTargets } from "./bots.js";
 import { updateSight, takeExposure, isSighted } from "./sight.js";
 import { addRun } from "./history.js";
 import { classifyMiss, isUnsteady } from "./misses.js";
@@ -19,20 +19,28 @@ import { updateEdge } from "./edge.js";
 import { setCovers, updateCovers } from "./covers.js";
 import { isLayout, forgetScreen, showMenu, showPage, showResults, isMenuOpen, isResultsOpen, drawSettings, drawStats, drawResults, drawHistory, showPoints, showBanner, updateNotes, drawKeys, drawStages, drawHex, drawCalendar, drawDay } from "./ui.js";
 
+// mp_timelimit must stay as the game mode sets it: with 0 the freeze time of Custom never ends and nobody can shoot.
 const SERVER_RULES = {
     mp_ignore_round_win_conditions: 1, mp_freezetime: 0, mp_team_intro_time: 0, mp_roundtime: 60, mp_autoteambalance: 0, mp_limitteams: 0,
     mp_autokick: 0, mp_solid_teammates: 0, mp_death_drop_gun: 0, mp_death_drop_grenade: 0, mp_buytime: 0, mp_playercashawards: 0,
     mp_teamcashawards: 0, mp_maxmoney: 0, mp_startmoney: 0, mp_warmup_pausetimer: 0, bot_quota_mode: "normal",
     bot_join_after_player: 0, bot_chatter: "off", bot_stop: 1, bot_allow_grenades: 0, sv_disable_radar: 1,
+    // Some game modes protect whoever respawns for up to ten seconds; here only the setting decides.
+    mp_respawn_immunitytime: -1,
 };
+/** The countdown music plays whenever the round clock drops to ten seconds, so it is wound up again long before that. */
+const ROUND_TIME = { full: 3600, low: 60 };
+const SILENCE_EVERY = 1;
 
-let settings = sanitize(), bests = {}, history = {}, activity = {}, stats = createStats(), finished = false, lastThink = 0, nextDraw = 0;
+let settings = sanitize(), bests = {}, history = {}, activity = {}, stats = createStats(), finished = false, lastThink = 0, nextDraw = 0, nextSilence = 0;
 /** Clock of the run. It stands still while the menu is open, and so do the bots. */
 let runTime = 0;
 /** Movers ignore inputs while the map is activating. Until then nothing is sent, or the script would believe they had moved. */
 let areMoversReady = false;
 /** Copy of the player data while an automated run is in progress; nothing is written to disk meanwhile. */
 let sandboxed;
+/** Set while the map reloads itself in another game mode, so that it can never do so twice in a row. */
+let hasSwitchedMode = false;
 /** Drill of the warm-up that is being played, and the points made in the ones before it. */
 let stage = 0, stageScores = [];
 /** Digits of a colour code that is still being entered in the menu. */
@@ -52,6 +60,7 @@ function load() {
         bests = saved.bests ?? {};
         history = saved.history ?? {};
         activity = saved.activity ?? {};
+        hasSwitchedMode = saved.hasSwitchedMode === true;
     } catch (e) {
         Console.Log(`[arena] ignoring unreadable save data: ${e}`);
     }
@@ -62,7 +71,18 @@ function load() {
 }
 /** The hidden mode is not remembered, so nothing gives it away the next time the map is loaded. */
 const remembered = () => (isGrid(settings) ? { ...settings, goal: goalBefore } : settings);
-const save = () => sandboxed || Instance.SetSaveData(JSON.stringify({ settings: remembered(), bests, history, activity }));
+const save = () => sandboxed || Instance.SetSaveData(JSON.stringify({ settings: remembered(), bests, history, activity, hasSwitchedMode }));
+
+/** Deathmatch and its relatives hold the round clock at 0:00 no matter what the script asks for, and hand out weapons of their own. Casual does neither. */
+function leaveGunGame() {
+    const isGunGame = Console.GetConvarNumber("game_type") === 1, isAllowed = isGunGame && !hasSwitchedMode;
+    if (hasSwitchedMode || isAllowed) {
+        hasSwitchedMode = isAllowed;
+        save();
+    }
+    if (!isAllowed) return;
+    for (const command of ["game_type 0", "game_mode 0", `map_workshop ${ADDON} ${choice(settings, "atmosphere").map}`]) Console.ServerCommand(command);
+}
 
 function applyServerRules() {
     // bot_stop is a cheat convar; without it the bots would follow their own AI instead of the script.
@@ -251,10 +271,22 @@ function watchCode(pawn) {
     toggleGrid();
 }
 
+/**
+ * Ends any music of the game. On Linux the countdown music was reported to repeat for minutes, for a reason that is not known,
+ * so it is stopped at regular intervals instead of at the moment it starts. The hit sound lends its entity and gets its own sound back at once.
+ */
+function stopMusic() {
+    const inputs = [["SetSoundEventName", "StopSoundEvents.StopAllMusic"], ["StartSound"], ["SetSoundEventName", "AimReflex.Hit"]];
+    for (const [input, value] of inputs) Entities.FireInput({ name: "sound_hit", input, value });
+}
+
 function think() {
     const now = Instance.GetGameTime(), dt = Math.min(0.1, Math.max(0.001, now - lastThink));
     lastThink = now;
     Instance.SetNextThink(now);
+    const roundLeft = GameRules.GetRoundRemainingTime();
+    // At exactly 0 no round is running; winding that clock up again and again would start the music each time.
+    if (roundLeft > 0 && roundLeft < ROUND_TIME.low) GameRules.SetRoundRemainingTime(ROUND_TIME.full);
 
     if (!trainee?.IsValid() || !trainee.IsConnected())
         trainee = Instance.GetAllPlayerControllers().find((c) => c.IsConnected() && !c.IsBot() && c.GetTeamNumber() === ownTeam());
@@ -272,6 +304,10 @@ function think() {
     }
 
     updateNotes(slot(), now);
+    if (now >= nextSilence) {
+        nextSilence = now + SILENCE_EVERY;
+        stopMusic();
+    }
     trackPlay(now, dt);
     if (isMenuOpen(slot())) return;
     if (pawn?.IsAlive() && !isResultsOpen(slot())) watchCode(pawn);
@@ -365,6 +401,7 @@ function start() {
 Instance.SetThink(think);
 Instance.OnActivate(() => {
     start();
+    leaveGunGame();
     Instance.Delay(0.5).then(() => {
         areMoversReady = true;
         moveArena();
@@ -409,7 +446,7 @@ Instance.OnPlayerReset(({ player }) => {
 });
 
 Instance.OnModifyPlayerDamage(({ player, attacker }) => {
-    if (!isBotPawn(player) || isVanishing(player.GetOriginalPlayerController())) return { abort: true };
+    if (!isBotPawn(player) || isUntouchable(player.GetOriginalPlayerController())) return { abort: true };
     // Falls, crushing covers and stray bot fire must never kill a bot: that is what spammed the chat in the old map.
     if (!(attacker instanceof CSPlayerPawn) || isBotPawn(attacker)) return { abort: true };
 });
@@ -533,5 +570,5 @@ Console.RegisterCheatCommand("arena_sandbox", (args) => {
     }
 });
 Console.RegisterCheatCommand("arena_status", () => {
-    Console.Log(`[arena] ${JSON.stringify({ settings, stats: summarize(stats, runTime), clock: formatTime(clock()), finished, sighted: isGrid(settings) ? gridPositions(settings).map((p, i) => [i, p.x, p.y, p.z]) : [...liveTargets()].filter(([s]) => isSighted(s)).map(([s, p]) => [s, ...Object.values(p.GetEyePosition()).map((v) => Math.round(v * 10) / 10)]), view: traineePawn()?.GetEyeAngles(), eye: traineePawn()?.GetEyePosition(), team: trainee?.GetTeamNumber(), looks: botControllers().map((c) => [c.GetTeamNumber(), c.GetPlayerPawn()?.IsAlive(), c.GetPlayerPawn()?.GetModelName().match(/[^/]+(?=\.vmdl)/)?.[0]]), bots: botPositions().map((p) => [Math.round(p.x), Math.round(p.y), Math.round(p.z)]) })}`);
+    Console.Log(`[arena] ${JSON.stringify({ settings, stats: summarize(stats, runTime), clock: formatTime(clock()), round: GameRules.GetRoundRemainingTime(), finished, sighted: isGrid(settings) ? gridPositions(settings).map((p, i) => [i, p.x, p.y, p.z]) : [...liveTargets()].filter(([s]) => isSighted(s)).map(([s, p]) => [s, ...Object.values(p.GetEyePosition()).map((v) => Math.round(v * 10) / 10)]), view: traineePawn()?.GetEyeAngles(), eye: traineePawn()?.GetEyePosition(), team: trainee?.GetTeamNumber(), looks: botControllers().map((c) => [c.GetTeamNumber(), c.GetPlayerPawn()?.IsAlive(), c.GetPlayerPawn()?.GetModelName().match(/[^/]+(?=\.vmdl)/)?.[0]]), bots: botPositions().map((p) => [Math.round(p.x), Math.round(p.y), Math.round(p.z)]) })}`);
 });
