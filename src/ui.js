@@ -1,11 +1,12 @@
 import { Entities, CustomHudLayout, CSInputs } from "cs_script/point_script";
-import { CHOICES, KNIVES, PAGES, TOGGLES, TARGETS, choice, feedback, goalTitle, targetText } from "./settings.js";
+import { BOTS, CHOICES, KNIVES, PAGES, TOGGLES, TARGETS, choice, feedback, goalOf, goalTitle, targetText } from "./settings.js";
 import { formatTime } from "./stats.js";
 import { chart, averageRuns, CHART_STEPS } from "./history.js";
 import { addMisses, explainMisses } from "./misses.js";
 import { KEYS } from "./keys.js";
 import { DRILLS } from "./warmup.js";
 import { TINTS, showHex } from "./tint.js";
+import { ACCENT_CLASSES, accentClass } from "./accent.js";
 import { CELLS, calendar, monthLabels, describeDay, firstDay, overview } from "./activity.js";
 
 let layout;
@@ -85,25 +86,28 @@ function updateCapture(slot) {
 export function drawSettings(slot, settings) {
     for (const [key, options] of Object.entries(CHOICES))
         for (const o of options) setClass(slot, `set__${key}__${o.id}`, "Selected", settings[key] === o.id);
-    for (const key of TOGGLES) setClass(slot, `toggle__${key}`, "Selected", settings[key]);
+    for (const name of ACCENT_CLASSES) setClass(slot, "skin", name, name === accentClass(settings));
+    for (const key of TOGGLES) for (const state of ["on", "off"]) setClass(slot, `rule__${key}__${state}`, "Selected", settings[key] === (state === "on"));
+    for (let n = BOTS.min; n <= BOTS.max; n++) setClass(slot, `bots__${n}`, "Selected", n === settings.bots);
+    setClass(slot, "zen", "Selected", settings.zen);
     for (const k of KNIVES) setClass(slot, `knife__${k.id}`, "Selected", settings.knife === k.id);
     setText(slot, "summary", "weapon", choice(settings, "weapon").label);
-    setText(slot, "summary", "setup", `${settings.bots} ${settings.bots === 1 ? "bot" : "bots"}, ${settings.goal === "warmup" ? "" : `${choice(settings, "movement").label.toLowerCase()}, `}${goalTitle(settings).toLowerCase()}`);
-    setText(slot, "bots_value", "bots", settings.bots);
+    setText(slot, "summary", "setup", `${settings.bots} ${settings.bots === 1 ? "bot" : "bots"}, ${goalOf(settings) === "warmup" ? "" : `${choice(settings, "movement").label.toLowerCase()}, `}${goalTitle(settings).toLowerCase()}`);
     const target = TARGETS[settings.goal];
-    setText(slot, "target", "title", target?.title ?? "LIMIT");
-    setText(slot, "target", "target", target ? targetText(settings) : "No limit");
-    setClass(slot, "target", "Muted", !target);
+    if (target) {
+        setText(slot, "target", "title", target.title);
+        setText(slot, "target", "target", targetText(settings));
+    }
+    setClass(slot, "target", "Unused", !target);
     // The warm-up brings its own movements, so their order takes the place of the choice.
-    setClass(slot, "movement", "Unused", settings.goal === "warmup");
-    setClass(slot, "drills", "Unused", settings.goal !== "warmup");
+    setClass(slot, "movement", "Unused", goalOf(settings) === "warmup");
+    setClass(slot, "drills", "Unused", goalOf(settings) !== "warmup");
     for (let n = DRILLS.min; n <= DRILLS.max; n++) setClass(slot, `drills__${n}`, "Selected", n <= settings.drills);
     setClass(slot, "tints", "Unused", settings.atmosphere !== "mono");
     for (const t of TINTS) setClass(slot, `tint__${t.id}`, "Selected", settings.tint === t.hex);
     drawHex(slot, settings.tint);
-    setText(slot, "history", "empty", settings.goal === "zen" ? "Zen keeps no record of your runs." : "No runs with these settings yet.");
     const visible = feedback(settings);
-    setClass(slot, "page_display", "Muted", visible.isCalm);
+    setClass(slot, "skin", "ZenOn", visible.isCalm);
     setClass(slot, "stats", "Minimal", visible.hud === "minimal");
     setClass(slot, "stats", "Hidden", visible.hud === "off");
     setClass(slot, "points", "Off", visible.points === "off");

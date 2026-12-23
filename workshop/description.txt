@@ -28,12 +28,16 @@ Switch between them from the menu.
 [*]Warm-up: up to eight drills in a row with one score
 [*]Where your misses go: behind the bot, ahead of it, too high, too low, or fired while still moving, and what to do about it
 [*]Bullet marks for one or four seconds, if you want to see your spray
-[*]Zen: no score, no clock, no sounds from the map
 [*]A chart of your last 12 runs with the same settings
 [*]A calendar of the last year that shows how much you trained each day
 [/list]
 
+[h2]Zen: the switch that turns the noise off[/h2]
+Zen is not a game mode. It is a switch that sits above everything else. Flip it and all that wants your attention goes away: the score, the clock, the points, the hit sounds, the bullet marks, the orange warnings. No run ends and no result is kept; only your calendar still counts the day. What stays is the arena, the light, and bots to shoot at your own pace.
+
+Flip it back and your goal and all your settings are where you left them. It is next to START in the menu, or type !zen in chat.
+
 [h2]How to play[/h2]
-Start the map, pick your settings and press START. Your USE key opens the menu again at any time. Type !r in chat to restart a run.
+Start the map, pick your settings and press START. Your USE key opens the menu again at any time. Type !r in chat to restart a run. The menu takes its color from the arena; pick your own on the Display page.
 
 The map turns on sv_cheats, because the game only lets a map steer its own bots that way.

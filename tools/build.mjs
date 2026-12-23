@@ -3,7 +3,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { serialize } from "./vmap/dmx.mjs";
 import { bundle } from "./bundle.mjs";
-import { layoutXml } from "./ui.mjs";
+import { accentCss, layoutXml } from "./ui.mjs";
 import { buildArena, mapName, THEMES } from "./vmap/arena.mjs";
 import { ATMOSPHERES } from "../src/settings.js";
 
@@ -16,6 +16,7 @@ const GAME = `${CS2}/game/csgo_addons/${ADDON}`;
 
 const SCRIPT = `${CONTENT}/maps/scripts/arena.js`;
 const LAYOUT = `${CONTENT}/panorama/layout/custom_game/arena.xml`;
+const STYLE = `${CONTENT}/panorama/styles/custom_game/arena.css`;
 const POSTPROCESS = ["aim_reflex", "aim_reflex_mono"].map((name) => `${CONTENT}/postprocess/${name}.vpost`);
 
 // Visibility changes nothing visually, so only the final build computes it. 4096 with VRad quality 2 took 57 minutes on an RTX 3060.
@@ -42,6 +43,13 @@ async function run(label, exe, args) {
     }
 }
 
+/** The menu colours the X of the logo itself, so it needs the two parts apart. */
+function writeLogoParts() {
+    const dir = `${CONTENT}/panorama/images/custom_game`, logo = fs.readFileSync(`${dir}/logo.svg`, "utf8"), [mark] = logo.match(/<path fill="#ff8a2b"[^>]*\/>/);
+    fs.writeFileSync(`${dir}/logo_letters.svg`, logo.replace(mark, ""));
+    fs.writeFileSync(`${dir}/logo_mark.svg`, `${logo.match(/^<svg[^>]*>/)[0]}<g transform="translate(0 122)">${mark.replace("#ff8a2b", "#ffffff")}</g></svg>`);
+}
+
 /** The game looks for one square icon per map name on its loading screen. All of them show the logo of the menu. */
 function writeMapIcons() {
     const logo = fs.readFileSync(`${ROOT}/addon/content/panorama/images/custom_game/logo.svg`, "utf8");
@@ -65,9 +73,12 @@ function sync(isRelease) {
     fs.cpSync(`${ROOT}/addon/content`, CONTENT, { recursive: true });
     fs.cpSync(`${ROOT}/addon/game`, GAME, { recursive: true });
     writeMapIcons();
+    writeLogoParts();
     writePostprocess();
     for (const f of [SCRIPT, LAYOUT]) fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.writeFileSync(LAYOUT, layoutXml());
+    // In front, so that the hand-written rules win where both apply.
+    fs.writeFileSync(STYLE, accentCss() + fs.readFileSync(STYLE, "utf8"));
     const script = bundle(`${ROOT}/src/main.js`), marker = "const IS_RELEASE = false";
     if (!script.includes(marker)) throw new Error(`release.js no longer contains "${marker}"`);
     fs.writeFileSync(SCRIPT, isRelease ? script.replace(marker, "const IS_RELEASE = true") : script);

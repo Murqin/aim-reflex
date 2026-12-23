@@ -1,6 +1,6 @@
 import { Instance, Console, Entities, CSDamageTypes, CSGearSlot, CSHitGroup, CSInputs, CSPlayerPawn } from "cs_script/point_script";
 import { PLATFORM } from "./layout.js";
-import { sanitize, applyButton, bestKey, choice, knife, feedback, limits, goalTitle, COSMETIC, ATMOSPHERES, PAGES } from "./settings.js";
+import { sanitize, applyButton, bestKey, choice, knife, feedback, limits, goalOf, goalTitle, COSMETIC, ATMOSPHERES, PAGES } from "./settings.js";
 import { createStats, recordShot, settleShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "./stats.js";
 import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from "./score.js";
 import { botControllers, setBotCount, setBotTeam, castBots, updateBots, redeployBots, onBotKilled, isVanishing, forgetBot, botPositions, liveTargets } from "./bots.js";
@@ -135,7 +135,7 @@ function applyImpacts() {
 
 /** Files the run that is about to end. Timed runs only count when they were played to the end. */
 function closeRun() {
-    if (stats.closed || settings.goal === "zen" || (settings.goal !== "free" && !finished)) return;
+    if (stats.closed || settings.zen || (settings.goal !== "free" && !finished)) return;
     stats.closed = true;
     settleShot(stats);
     // Free play has no fixed end, so time spent idle after the last kill is not held against the player.
@@ -144,16 +144,16 @@ function closeRun() {
 }
 
 /** The settings as they are played: the warm-up picks the movement itself. */
-const played = () => (settings.goal === "warmup" ? { ...settings, movement: stageOf(stage).movement } : settings);
+const played = () => (goalOf(settings) === "warmup" ? { ...settings, movement: stageOf(stage).movement } : settings);
 
 function announceStage() {
-    if (settings.goal === "warmup") showBanner(slot(), `${stage + 1} / ${settings.drills}   ${stageOf(stage).label}`, Instance.GetGameTime());
+    if (goalOf(settings) === "warmup") showBanner(slot(), `${stage + 1} / ${settings.drills}   ${stageOf(stage).label}`, Instance.GetGameTime());
 }
 
 const bankStage = () => stageScores.push(stats.score - stageScores.reduce((a, b) => a + b, 0));
 
 function advanceWarmup(elapsed) {
-    if (settings.goal !== "warmup" || stageAt(elapsed, settings) === stage) return;
+    if (goalOf(settings) !== "warmup" || stageAt(elapsed, settings) === stage) return;
     bankStage();
     stage = stageAt(elapsed, settings);
     // Penalties of this drill must not eat into the points of the ones before it.
@@ -208,8 +208,8 @@ function finishRun() {
 
 function clock() {
     const { elapsed } = summarize(stats, runTime);
-    if (settings.goal === "warmup") return stageTimeLeft(elapsed, settings);
-    return settings.goal === "time" ? settings.seconds - elapsed : elapsed;
+    if (goalOf(settings) === "warmup") return stageTimeLeft(elapsed, settings);
+    return goalOf(settings) === "time" ? settings.seconds - elapsed : elapsed;
 }
 
 function think() {
@@ -435,12 +435,14 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
     if (next) changeSettings(next);
 });
 
-/** The menu has no text field, so a colour code from elsewhere is entered through the chat. `!r` drops a bad run without the menu. */
+/** The menu has no text field, so a colour code from elsewhere is entered through the chat. `!r` drops a bad run and `!zen` flips the switch without the menu. */
 Instance.OnPlayerChat(({ player, text }) => {
     if (!player || player !== trainee) return;
     const tint = hexFromChat(text);
     if (tint) changeSettings({ ...settings, tint });
-    if (text.trim().toLowerCase() !== "!r") return;
+    const command = text.trim().toLowerCase();
+    if (command === "!zen") changeSettings(applyButton(settings, "zen"));
+    if (command !== "!r") return;
     toggleMenu(false);
     startRun();
 });

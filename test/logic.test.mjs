@@ -2,10 +2,11 @@ import fs from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createStats, recordShot, settleShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "../src/stats.js";
-import { DEFAULTS, CHOICES, KNIVES, TOGGLES, TARGETS, BOTS, sanitize, applyButton, bestKey, feedback, limits, goalTitle, targetText, COSMETIC } from "../src/settings.js";
+import { DEFAULTS, CHOICES, KNIVES, TOGGLES, TARGETS, BOTS, sanitize, applyButton, bestKey, feedback, limits, goalOf, goalTitle, targetText, COSMETIC } from "../src/settings.js";
 import { PLATFORM, BAYS, COVERS, COLUMNS, GATES, COURT, COVER, PLANTER, BREACH_RADIUS, WARNING_LINE } from "../src/layout.js";
 import { BEHAVIORS, createBehavior } from "../src/behaviors.js";
-import { layoutXml } from "../tools/ui.mjs";
+import { layoutXml, accentCss } from "../tools/ui.mjs";
+import { ACCENTS, ACCENT_CLASSES, accentClass } from "../src/accent.js";
 import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from "../src/score.js";
 import { addRun, chart, CHART_BARS, CHART_STEPS, averageRuns } from "../src/history.js";
 import { CAUSES, classifyMiss, isUnsteady, explainMisses, addMisses } from "../src/misses.js";
@@ -106,7 +107,7 @@ test("every button in the menu is understood by the script", () => {
     const ids = [...layoutXml().matchAll(/<Button id="([^"]+)"/g)].map((m) => m[1]);
     assert.equal(new Set(ids).size, ids.length);
     const options = ids.filter((id) => !/^(menu|results|tab|hex|day)_/.test(id));
-    assert.equal(options.length, Object.values(CHOICES).flat().length + TOGGLES.length + (KNIVES.length > 1 ? KNIVES.length : 0) + TINTS.length + DRILLS.max + 2 + 4);
+    assert.equal(options.length, Object.values(CHOICES).flat().length + TOGGLES.length * 2 + (KNIVES.length > 1 ? KNIVES.length : 0) + TINTS.length + DRILLS.max + BOTS.max + 1 + 4);
     for (const id of options) assert.ok(applyButton(DEFAULTS, id), id);
     assert.equal(applyButton(DEFAULTS, "set__weapon__nope"), undefined);
 });
@@ -320,10 +321,22 @@ test("the warm-up plays every drill once and ignores the chosen movement", () =>
     assert.equal(bestKey(warmup), bestKey({ ...warmup, movement: "rush" }));
 });
 
-test("zen silences everything but keeps the choices for the other goals", () => {
-    const zen = applyButton({ ...DEFAULTS, keys: "on" }, "set__goal__zen");
+test("every accent the menu can ask for has its colours, and the default follows the arena", () => {
+    const css = accentCss();
+    for (const name of ACCENT_CLASSES) assert.ok(css.includes(`.${name} .Primary {`) || css.includes(`.${name} .Primary,`), name);
+    for (const { id } of CHOICES.atmosphere) assert.ok(ACCENT_CLASSES.includes(accentClass({ ...DEFAULTS, atmosphere: id })));
+    for (const { id } of ACCENTS) assert.ok(ACCENT_CLASSES.includes(accentClass({ ...DEFAULTS, accent: id })));
+    assert.equal(accentClass({ ...DEFAULTS, accent: "pink" }), "Accent_pink");
+});
+
+test("zen is a switch above the goal: it silences everything, ends no run and gives all choices back", () => {
+    const timed = { ...DEFAULTS, goal: "time", keys: "on" }, on = applyButton(timed, "zen");
+    assert.deepEqual([on.zen, on.goal, limits(on), goalOf(on), goalTitle(on)], [true, "time", {}, "free", "Zen"]);
+    assert.deepEqual(applyButton(on, "zen"), timed);
+    assert.deepEqual([sanitize({ goal: "zen" }).zen, sanitize({ goal: "zen" }).goal, sanitize({ goal: "time" }).zen], [true, "free", false]);
+    const zen = on;
     assert.deepEqual(feedback(zen), { hud: "off", points: "off", keys: "off", hitsound: "off", impacts: "off", isCalm: true });
-    assert.equal(feedback(applyButton(zen, "set__goal__free")).keys, "on");
+    assert.equal(feedback(applyButton(zen, "zen")).keys, "on");
     for (const key of COSMETIC) if (CHOICES[key]) assert.equal(bestKey({ ...DEFAULTS, [key]: CHOICES[key].at(-1).id }), bestKey(DEFAULTS));
 });
 
@@ -368,7 +381,7 @@ test("times from one minute on are shown as minutes and seconds", () => {
     assert.deepEqual([45, 59, 60, 75, 90, 330, 600].map(time), ["45 s", "59 s", "1:00", "1:15", "1:30", "5:30", "10:00"]);
     assert.equal(targetText({ ...DEFAULTS, goal: "warmup", drill: 65 }), "1:05");
     assert.equal(targetText({ ...DEFAULTS, goal: "kills", kills: 90 }), "90");
-    assert.equal(targetText({ ...DEFAULTS, goal: "zen" }), "-");
+    assert.equal(targetText(DEFAULTS), "-");
     assert.deepEqual([45, 90].map((seconds) => goalTitle({ ...DEFAULTS, goal: "time", seconds })), ["45 second sprint", "1:30 sprint"]);
 });
 

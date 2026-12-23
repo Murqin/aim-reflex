@@ -1,134 +1,161 @@
-import { CHOICES, KNIVES, TOGGLES } from "../src/settings.js";
+import { BOTS, CHOICES, KNIVES, TOGGLES } from "../src/settings.js";
 import { CHART_BARS } from "../src/history.js";
 import { CAUSES } from "../src/misses.js";
 import { KEYS } from "../src/keys.js";
 import { DRILLS, stageOf } from "../src/warmup.js";
 import { TINTS, HEX_KEYS } from "../src/tint.js";
 import { WEEKS, WEEKDAYS, SHADES } from "../src/activity.js";
+import { ACCENTS, ATMOSPHERE_ACCENTS } from "../src/accent.js";
 
-const TOGGLE_CARDS = {
-    armor: ["Armor + helmet", "Bots take more hits"],
-    headshot: ["Headshot only", "Body shots do nothing"],
-    noreload: ["No reload", "The magazine never runs dry"],
-};
-const TABS = { training: "TRAINING", arena: "ARENA", loadout: "LOADOUT", progress: "PROGRESS", calendar: "CALENDAR", display: "DISPLAY" };
+const RULES = { armor: "Armor", headshot: "Headshot only", noreload: "No reload" };
+const TABS = { training: "Training", arena: "Arena", loadout: "Loadout", progress: "Progress", calendar: "Calendar", display: "Display" };
 const KNIVES_PER_ROW = Math.ceil(KNIVES.length / 3);
 const isSidearm = (w) => ["deagle", "usps", "glock", "p250"].includes(w.id), isSmg = (w) => ["mp9", "mac10"].includes(w.id);
 
-const button = (id, label, cls) => `<Button id="${id}" class="${cls}"><Label class="ButtonText" text="${label}" /></Button>`;
-/** Option with a one-line explanation, so nobody has to guess what a word means. */
-const card = (id, label, note = "") => `<Button id="${id}" class="Option"><Label class="OptionLabel" text="${label}" /><Label class="OptionNote" text="${note}" /></Button>`;
-/** A rule is switched on its own, so it carries a checkbox: plain cards are "pick one". */
-const toggle = (id, label, note) => `<Button id="${id}" class="Option Toggle"><Panel class="Check"><Image class="CheckMark" src="s2r://panorama/images/icons/ui/check.vsvg" /></Panel><Panel class="ToggleText"><Label class="OptionLabel" text="${label}" /><Label class="OptionNote" text="${note}" /></Panel></Button>`;
-const cards = (key) => CHOICES[key].map((o) => card(`set__${key}__${o.id}`, o.label, o.note)).join("");
+const button = (id, label, cls) => `<Button id="${id}" class="${cls}"><Label text="${label}" /></Button>`;
+const word = (id, label) => button(id, label, "Choice");
+const words = (key) => CHOICES[key].map((o) => word(`set__${key}__${o.id}`, o.label)).join("");
+/** One setting per line: its name on the left, everything it can be on the right, without boxes around any of it. */
+const row = (name, body, { id = "", cls = "" } = {}) => `<Panel${id && ` id="${id}"`} class="Row ${cls}"><Label class="RowName" text="${name}" /><Panel class="Choices">${body}</Panel></Panel>`;
+const range = ({ min, max }) => Array.from({ length: max - min + 1 }, (_, i) => min + i);
 const tile = (id, { label, icon }, cls) => `<Button id="${id}" class="Tile ${cls}"><Image class="TileIcon" src="s2r://panorama/images/icons/equipment/${icon}.vsvg" /><Label class="TileLabel" text="${label}" /></Button>`;
-const weapons = (list) => list.map((w) => tile(`set__weapon__${w.id}`, w, "WeaponTile")).join("");
-const heading = (title, aside = "", cls = "") => `<Panel class="SectionHead ${cls}"><Label class="SectionTitle" text="${title}" />${aside && `<Label class="Aside" text="${aside}" />`}</Panel>`;
-const section = (title, body, { cls = "", id = "", aside = "" } = {}) => `<Panel${id && ` id="${id}"`} class="Section ${cls}">${heading(title, aside)}<Panel class="Items">${body}</Panel></Panel>`;
-const pair = (...sections) => `<Panel class="Pair">${sections.join("")}</Panel>`;
+const tiles = (list, prefix, cls) => `<Panel class="Tiles">${list.map((o) => tile(`${prefix}${o.id}`, o, cls)).join("")}</Panel>`;
+const heading = (title, aside = "", cls = "") => `<Panel class="Heading ${cls}"><Label class="HeadingText" text="${title}" />${aside && `<Label class="Aside" text="${aside}" />`}</Panel>`;
 const page = (name, ...body) => `<Panel id="page_${name}" class="Page">${body.join("\n\t\t\t\t\t\t")}</Panel>`;
 const stat = (name, label, suffix = "") =>
     `<Panel class="Stat Stat_${name}"><Label class="StatValue" text="{s:${name}}${suffix}" /><Label class="StatLabel" text="${label}" /></Panel>`;
 const misses = `<Panel class="Averages">${CAUSES.map((c) => stat(c.id, c.label)).join("")}</Panel><Label class="Tip" text="{s:tip}" />`;
-const swatch = (o) => `<Button id="tint__${o.id}" class="Swatch Tint_${o.id}"><Label class="SwatchLabel" text="${o.label}" /></Button>`;
-const hexPad = `<Panel id="hex" class="HexCode"><Label text="{s:hex}" /></Panel>${[...HEX_KEYS, "back"].map((k) => button(`hex__${k}`, k === "back" ? "DEL" : k, "HexKey")).join("")}`;
+const swatch = (id, label, cls) => `<Button id="${id}" class="Swatch ${cls}"><Label text="${label}" /></Button>`;
+const hexPad = `<Panel id="hex" class="HexCode"><Label text="{s:hex}" /></Panel>${[...HEX_KEYS, "back"].map((k) => button(`hex__${k}`, k === "back" ? "Del" : k, "HexKey")).join("")}`;
 const weeks = Array.from({ length: WEEKS }, (_, w) => `<Panel class="Week"><Panel id="month_${w}" class="Month"><Label text="{s:month}" /></Panel>${WEEKDAYS.map((_, d) => `<Button id="day__${w * 7 + d}" class="Day" />`).join("")}</Panel>`).join("");
 const weekdays = `<Panel class="Weekdays">${WEEKDAYS.map((name, d) => `<Label class="Weekday" text="${d % 2 ? "" : name}" />`).join("")}</Panel>`;
 const legend = `<Panel class="Legend"><Label text="Less" /><Panel class="Day" />${SHADES.map((_, i) => `<Panel class="Day L${i + 1}" />`).join("")}<Label text="More" /></Panel>`;
 const keyRow = (...ids) => `<Panel class="KeyRow">${KEYS.filter((k) => ids.includes(k.id)).map((k) => `<Panel id="key_${k.id}" class="Key Key_${k.id}"><Label text="${k.label}" /></Panel>`).join("")}</Panel>`;
-const drillNumbers = Array.from({ length: DRILLS.max }, (_, i) => i + 1);
 const movementLabel = (id) => CHOICES.movement.find((m) => m.id === id).label;
-const drills = drillNumbers.map((n) => card(`drills__${n}`, n, movementLabel(stageOf(n - 1).movement))).join("");
+/** Blurred arena, carbon fibre on top of it, content on top of that. The rest of the screen stays clear: that is where the arena is. */
+const sheet = (id, body) => `<Panel id="${id}" class="Sheet"><Panel class="Glass" /><Panel class="Carbon" /><Panel class="Inner">${body}</Panel>`;
 
 /** Generated from the option list, so the menu can never offer something the script does not understand. */
 export function layoutXml() {
-    const bots = `${button("bots__less", "-", "Step")}<Panel id="bots_value" class="Counter"><Label text="{s:bots}" /></Panel>${button("bots__more", "+", "Step")}`;
-    const knives = [0, 1, 2].map((row) => KNIVES.slice(row * KNIVES_PER_ROW, (row + 1) * KNIVES_PER_ROW).map((k) => tile(`knife__${k.id}`, k, "KnifeTile")).join("")).join(`</Panel><Panel class="Items">`);
-    const target = `${button("target__muchless", "-10", "Step Leap")}${button("target__less", "-1", "Step Leap")}<Panel class="Counter"><Label text="{s:target}" /></Panel>${button("target__more", "+1", "Step Leap")}${button("target__muchmore", "+10", "Step Leap")}`;
-    const bars = Array.from({ length: CHART_BARS }, (_, i) => `<Panel id="bar_${i}" class="Bar" />`).join("");
+    const target = `${button("target__muchless", "-10", "Step")}${button("target__less", "-1", "Step")}<Panel class="Counter"><Label text="{s:target}" /></Panel>${button("target__more", "+1", "Step")}${button("target__muchmore", "+10", "Step")}`;
+    const bars = Array.from({ length: CHART_BARS }, (_, i) => `<Panel id="bar_${i}" class="Bar${i === CHART_BARS - 1 ? " Newest" : ""}" />`).join("");
     const pictures = CHOICES.atmosphere.map((a) => `<Button id="set__atmosphere__${a.id}" class="Picture"><Image class="PictureImage" src="file://{images}/custom_game/atmosphere_${a.id}.png" /><Label class="PictureLabel" text="${a.label}" /></Button>`).join("");
+    const rifles = CHOICES.weapon.filter((w) => !isSidearm(w) && !isSmg(w)), others = [...CHOICES.weapon.filter(isSidearm), ...CHOICES.weapon.filter(isSmg)];
     return `<root>
 	<styles>
 		<include src="file://{resources}/styles/custom_game/arena.css" />
 	</styles>
 	<Panel class="Root" hittest="false">
+	<Panel id="skin" class="Skin" hittest="false">
 		<Panel id="stats" class="Stats" hittest="false">
-			${stat("score", "SCORE")}${stat("clock", "TIME")}${stat("kills", "KILLS")}${stat("kpm", "KILLS/MIN")}${stat("headshots", "HEADSHOTS", "%")}${stat("accuracy", "ACCURACY", "%")}${stat("reaction", "REACTION")}${stat("streak", "STREAK")}
+			${stat("score", "Score")}${stat("clock", "Time")}${stat("kills", "Kills")}${stat("kpm", "Kills/min")}${stat("headshots", "Headshots", "%")}${stat("accuracy", "Accuracy", "%")}${stat("reaction", "Reaction")}${stat("streak", "Streak")}
 		</Panel>
 
 		<Panel id="points" class="Points" hittest="false"><Label class="PointsText" text="{s:points}" /></Panel>
 		<Panel id="banner" class="Banner" hittest="false"><Label text="{s:banner}" /></Panel>
 		<Panel id="keys" class="Keys" hittest="false">${keyRow("w")}${keyRow("a", "s", "d")}${keyRow("duck", "walk", "jump")}${keyRow("fire", "aim")}</Panel>
 
-		<Panel id="menu" class="Overlay" hittest="false">
-			<Panel class="Card MenuCard">
-				<Panel class="Sidebar">
-					<Image class="Logo" src="file://{images}/custom_game/logo.svg" />
-					<Panel class="Tabs">${Object.entries(TABS).map(([id, label]) => `<Button id="tab__${id}" class="Tab"><Panel class="TabMark" /><Label class="ButtonText" text="${label}" /></Button>`).join("")}</Panel>
-					<Panel id="summary" class="Summary"><Label class="SummaryWeapon" text="{s:weapon}" /><Label class="SummarySetup" text="{s:setup}" /></Panel>
-					${button("menu_start", "START", "Primary")}
-					${button("menu_close", "CLOSE", "Ghost")}
-					<Label class="Hint" text="USE (E): menu  |  Chat !r: restart" />
+		${sheet("menu", `
+				<Panel class="Top">
+					<Panel class="Logo"><Image class="LogoPart" src="file://{images}/custom_game/logo_letters.svg" /><Image class="LogoPart LogoMark" src="file://{images}/custom_game/logo_mark.svg" /></Panel>
+					${button("menu_close", "Close", "Close")}
 				</Panel>
+				<Panel class="Tabs">${Object.entries(TABS).map(([id, label]) => button(`tab__${id}`, label, "Tab")).join("")}</Panel>
 				<Panel class="Pages">
 					${page("training",
-                        section("GOAL", cards("goal")),
-                        pair(section("{s:title}", target, { cls: "Target", id: "target" }), section("NUMBER OF BOTS", bots, { cls: "Narrow" }), section("BOT SPEED", CHOICES.speed.map((o) => button(`set__speed__${o.id}`, o.label, "Segment")).join(""))),
-                        section("BOT MOVEMENT", cards("movement"), { id: "movement" }),
-                        section("DRILLS", drills, { id: "drills", aside: "Pick the last one you want to play" }),
-                        section("RULES", TOGGLES.map((t) => toggle(`toggle__${t}`, ...TOGGLE_CARDS[t])).join("")),
-                        pair(section("YOUR TEAM", cards("team"), { cls: "Wide" }), section("BOT CHARACTERS", cards("look"))))}
+                        row("Goal", words("goal"), { cls: "Calms" }),
+                        row("{s:title}", target, { id: "target", cls: "Calms" }),
+                        row("Bots", range(BOTS).map((n) => word(`bots__${n}`, n)).join("")),
+                        row("Movement", words("movement"), { id: "movement" }),
+                        row("Drills", `${range(DRILLS).map((n) => word(`drills__${n}`, n)).join("")}<Label class="Aside" text="${[0, 1, 2, 3].map((i) => movementLabel(stageOf(i).movement)).join(", ").toLowerCase()}, repeat" />`, { id: "drills" }),
+                        row("Speed", words("speed")),
+                        row("Your team", words("team")),
+                        row("Characters", words("look")),
+                        ...TOGGLES.map((t) => row(RULES[t], word(`rule__${t}__on`, "On") + word(`rule__${t}__off`, "Off"))))}
 					${page("arena",
-                        section("ATMOSPHERE", pictures, { aside: "Switching loads another map" }),
-                        section("ARENA COLOR", `${TINTS.map(swatch).join("")}</Panel><Panel class="Items HexRow">${hexPad}`, { id: "tints", aside: "Pick one, enter a hex code, or type #RRGGBB in chat" }),
-                        pair(section("BOTS COME FROM", cards("sector"), { cls: "Wide" }), section("YOUR POSITION", cards("platform"))),
-                        section("COVERS", cards("covers")))}
+                        `<Panel class="Pictures">${pictures}</Panel>`,
+                        `<Panel id="tints" class="Tints">${heading("Arena color", "or type #RRGGBB in chat")}<Panel class="Swatches">${TINTS.map((t) => swatch(`tint__${t.id}`, t.label, `Tint_${t.id}`)).join("")}</Panel><Panel class="HexRow">${hexPad}</Panel></Panel>`,
+                        row("Bots come from", words("sector")),
+                        row("Your position", words("platform")),
+                        row("Covers", words("covers")))}
 					${page("loadout",
-                        section("RIFLES", weapons(CHOICES.weapon.filter((w) => !isSidearm(w) && !isSmg(w)))),
-                        section("PISTOLS AND SMGS", weapons([...CHOICES.weapon.filter(isSidearm), ...CHOICES.weapon.filter(isSmg)])),
-                        KNIVES.length > 1 ? section("KNIFE", knives) : "")}
+                        heading("Rifles"), tiles(rifles, "set__weapon__", "WeaponTile"),
+                        heading("Pistols and SMGs"), tiles(others, "set__weapon__", "WeaponTile"),
+                        ...(KNIVES.length > 1 ? [heading("Knife"), ...[0, 1, 2].map((r) => tiles(KNIVES.slice(r * KNIVES_PER_ROW, (r + 1) * KNIVES_PER_ROW), "knife__", "KnifeTile"))] : []))}
 					${page("progress", `<Panel id="history" class="History">
-							${heading("YOUR LAST RUNS WITH THESE SETTINGS")}
-							<Panel class="Averages">${stat("runs", "RUNS")}${stat("best", "BEST KILLS/MIN")}${stat("kpm", "AVG KILLS/MIN")}${stat("headshots", "HEADSHOTS")}${stat("accuracy", "ACCURACY")}${stat("reaction", "REACTION")}</Panel>
-							${heading("KILLS PER MINUTE", "Newest run on the right")}
-							<Panel class="ChartArea"><Panel class="Chart">${bars}</Panel><Label class="ChartEmpty" text="{s:empty}" /></Panel>
+							${heading("Your last runs with these settings")}
+							<Panel class="Averages">${stat("runs", "Runs")}${stat("best", "Best kills/min")}${stat("kpm", "Avg kills/min")}${stat("headshots", "Headshots")}${stat("accuracy", "Accuracy")}${stat("reaction", "Reaction")}</Panel>
+							${heading("Kills per minute", "newest run on the right")}
+							<Panel class="ChartArea"><Panel class="Chart">${bars}</Panel><Label class="ChartEmpty" text="No runs with these settings yet." /></Panel>
 							<Label class="ChartText" text="A run counts from 10 kills on. Timed runs count when you finish them." />
-							${heading("WHERE YOUR MISSES GO", "", "MissTitle")}
+							${heading("Where your misses go", "", "MissTitle")}
 							${misses}
 						</Panel>`)}
 					${page("calendar", `<Panel id="calendar" class="History">
-							${heading("YOUR LAST YEAR IN THE ARENA")}
-							<Panel class="Averages">${stat("active", "DAYS PLAYED")}${stat("time", "TIME PLAYED")}${stat("frags", "KILLS")}${stat("current", "DAY STREAK")}${stat("longest", "LONGEST STREAK")}</Panel>
+							${heading("Your last year in the arena")}
+							<Panel class="Averages">${stat("active", "Days played")}${stat("time", "Time played")}${stat("frags", "Kills")}${stat("current", "Day streak")}${stat("longest", "Longest streak")}</Panel>
 							<Panel class="Weeks">${weekdays}${weeks}</Panel>
 							<Panel class="CalendarFoot"><Label class="DayText" text="{s:day}" />${legend}</Panel>
 							<Label class="ChartText" text="Click a day to see it. Only time spent shooting counts; the shade changes at ${SHADES.slice(1, -1).join(", ")} and ${SHADES.at(-1)} minutes." />
 						</Panel>`)}
 					${page("display",
-                        section("STATISTICS BAR", cards("hud")),
-                        pair(section("POINTS FOR EVERY KILL", cards("points"), { cls: "Wide" }), section("PRESSED KEYS", cards("keys"))),
-                        pair(section("HIT SOUND", cards("hitsound"), { cls: "Wide" }), section("BULLET MARKS", cards("impacts"))),
-                        `<Label class="Notice" text="Zen keeps the screen and the hit sound quiet. Your choices here return with any other goal." />`)}
+                        row("Statistics", words("hud"), { cls: "Calms" }),
+                        row("Points per kill", words("points"), { cls: "Calms" }),
+                        row("Pressed keys", words("keys"), { cls: "Calms" }),
+                        row("Hit sound", words("hitsound"), { cls: "Calms" }),
+                        row("Bullet marks", words("impacts"), { cls: "Calms" }),
+                        heading("Menu color", "Atmosphere changes with the arena, the others are the HUD colors of the game"),
+                        `<Panel class="Swatches Accents">${ACCENTS.map((a) => swatch(`set__accent__${a.id}`, a.label, `Ac_${a.id}`)).join("")}</Panel>`)}
+				</Panel>`)}
+			<Panel class="Foot">
+				<Panel id="summary" class="Summary"><Label text="{s:weapon}, {s:setup}" /></Panel>
+				<Panel class="FootRow">
+					${button("menu_start", "START", "Primary")}
+					<Button id="zen" class="Zen"><Panel class="ZenText"><Label class="ZenName" text="ZEN" /><Label class="ZenNote" text="No score, no clock, no sounds, no warnings." /></Panel><Panel class="Switch"><Panel class="Knob" /></Panel></Button>
 				</Panel>
+				<Label class="Hint" text="USE (E): menu     !r in chat: restart     !zen in chat: Zen" />
 			</Panel>
 		</Panel>
 
-		<Panel id="results" class="Overlay" hittest="false">
-			<Panel class="Card ResultCard">
+		${sheet("results", `
 				<Label class="Subtitle" text="{s:title}" />
 				<Label class="Score" text="{s:score}" />
 				<Panel class="BestLine"><Label class="RecordTag" text="NEW BEST" /><Label class="BestText" text="{s:best}" /></Panel>
 				<Panel class="ResultStats">
-					${stat("time", "TIME")}${stat("kills", "KILLS")}${stat("kpm", "KILLS/MIN")}${stat("headshots", "HEADSHOTS", "%")}${stat("accuracy", "ACCURACY", "%")}${stat("reaction", "REACTION")}${stat("beststreak", "BEST STREAK")}${stat("escapes", "ESCAPED")}
+					${stat("time", "Time")}${stat("kills", "Kills")}${stat("kpm", "Kills/min")}${stat("headshots", "Headshots", "%")}${stat("accuracy", "Accuracy", "%")}${stat("reaction", "Reaction")}${stat("beststreak", "Best streak")}${stat("escapes", "Escaped")}
 				</Panel>
-				<Panel class="Stages">${heading("POINTS PER DRILL")}<Panel class="Averages">${drillNumbers.map((n) => `<Panel id="stage_${n - 1}" class="Stat"><Label class="StatValue" text="{s:score}" /><Label class="StatLabel" text="${stageOf(n - 1).label}" /></Panel>`).join("")}</Panel></Panel>
-				${heading("WHERE YOUR HITS LANDED")}
-				<Panel class="Averages">${stat("head", "HEAD")}${stat("body", "BODY")}${stat("limbs", "ARMS AND LEGS")}</Panel>
-				${heading("WHERE YOUR MISSES WENT")}
-				${misses}
-				<Panel class="Footer">${button("results_menu", "SETTINGS", "Ghost")}${button("results_again", "PLAY AGAIN", "Primary")}</Panel>
-			</Panel>
+				<Panel class="Stages">${heading("Points per drill")}<Panel class="Averages">${range(DRILLS).map((n) => `<Panel id="stage_${n - 1}" class="Stat"><Label class="StatValue" text="{s:score}" /><Label class="StatLabel" text="${movementLabel(stageOf(n - 1).movement)}" /></Panel>`).join("")}</Panel></Panel>
+				${heading("Where your hits landed")}
+				<Panel class="Averages">${stat("head", "Head")}${stat("body", "Body")}${stat("limbs", "Arms and legs")}</Panel>
+				${heading("Where your misses went")}
+				${misses}`)}
+			<Panel class="Foot"><Panel class="FootRow">${button("results_again", "PLAY AGAIN", "Primary")}${button("results_menu", "Settings", "Ghost")}</Panel></Panel>
 		</Panel>
+	</Panel>
 	</Panel>
 </root>
 `;
+}
+
+/** Text on the accent has to stay readable: dark on light colours, white on dark ones. */
+const inkOn = (hex) => {
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    return r * 0.299 + g * 0.587 + b * 0.114 > 125 ? "#14110f" : "#ffffff";
+};
+const FILLED = [".Choice.Selected", ".Tile.Selected", ".Primary", ".Bar.Newest", ".Key.Down", ".RecordTag", ".Day.L1", ".Day.L2", ".Day.L3", ".Day.L4"];
+const ON_FILL = [".Choice.Selected Label", ".Tile.Selected .TileLabel", ".Primary Label", ".Key.Down Label", ".RecordTag"];
+const COLORED = [".Tab.Selected Label", ".Stat_score .StatValue", ".PointsText", ".Tip"];
+
+/** Inline styles are off limits for a map, so every accent is a class on the "skin" panel with its own set of rules. */
+export function accentCss() {
+    const colors = [...Object.entries(ATMOSPHERE_ACCENTS), ...ACCENTS.filter((a) => a.hex).map((a) => [a.id, a.hex])];
+    const rule = (id, selectors, body) => `${selectors.map((s) => `.Accent_${id} ${s}`).join(",\n")} { ${body} }`;
+    return `${colors.flatMap(([id, hex]) => [
+        rule(id, FILLED, `background-color: #${hex};`),
+        rule(id, ON_FILL, `color: ${inkOn(hex)};`),
+        rule(id, COLORED, `color: #${hex};`),
+        rule(id, [".LogoMark"], `wash-color: #${hex};`),
+        rule(id, [".Tile.Selected .TileIcon"], `wash-color: ${inkOn(hex)};`),
+        rule(id, [".Picture.Selected"], `border: 3px solid #${hex};`),
+    ]).join("\n")}\n${ACCENTS.filter((a) => a.hex).map((a) => `.Ac_${a.id} { background-color: #${a.hex}; }\n.Ac_${a.id} Label { color: ${inkOn(a.hex)}; }`).join("\n")}\n`;
 }

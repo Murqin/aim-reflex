@@ -25,5 +25,6 @@
 		<Image src="file://{images}/map_icons/screenshots/1080p/aim_reflex_mono_1.png" />
 		<Image src="file://{images}/map_icons/screenshots/1080p/aim_reflex_mono_2.png" />
 		<Image src="file://{images}/map_icons/map_icon_aim_reflex_mono.svg" />
+		<Image src="file://{images}/custom_game/carbon.png" />
 	</Panel>
 </root>

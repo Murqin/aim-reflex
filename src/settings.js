@@ -2,6 +2,7 @@ import { HAS_KNIFE_PICKER } from "./release.js";
 import { DRILLS } from "./warmup.js";
 import { TINTS, isHex } from "./tint.js";
 import { formatTime } from "./stats.js";
+import { ACCENTS } from "./accent.js";
 
 // Single definition of every option. The menu markup is generated from it and the script validates against it.
 
@@ -60,10 +61,10 @@ export const CHOICES = {
     atmosphere: ATMOSPHERES,
     weapon: WEAPONS,
     movement: [
-        { id: "rush", label: "Rush", note: "Straight at you" },
-        { id: "strafe", label: "Strafe", note: "Side to side" },
-        { id: "peek", label: "Peek", note: "In and out of cover" },
-        { id: "mixed", label: "Mixed", note: "A bit of everything" },
+        { id: "rush", label: "Rush" },
+        { id: "strafe", label: "Strafe" },
+        { id: "peek", label: "Peek" },
+        { id: "mixed", label: "Mixed" },
     ],
     speed: [
         { id: "slow", label: "Slow", value: 150 },
@@ -71,64 +72,64 @@ export const CHOICES = {
         { id: "fast", label: "Fast", value: 250 },
     ],
     sector: [
-        { id: "quarter", label: "90°", note: "Straight ahead" },
-        { id: "front", label: "180°", note: "Front half" },
-        { id: "full", label: "360°", note: "Every side" },
+        { id: "quarter", label: "90°" },
+        { id: "front", label: "180°" },
+        { id: "full", label: "360°" },
     ],
     platform: [
-        { id: "raised", label: "Raised", note: "Above them" },
-        { id: "flat", label: "Flat", note: "At eye level" },
-        { id: "pit", label: "Pit", note: "Below them" },
+        { id: "raised", label: "Raised" },
+        { id: "flat", label: "Flat" },
+        { id: "pit", label: "Pit" },
     ],
     covers: [
-        { id: "off", label: "Off", note: "Open court" },
-        { id: "static", label: "Static", note: "Always up" },
-        { id: "dynamic", label: "Dynamic", note: "Rise and drop" },
+        { id: "off", label: "Off" },
+        { id: "static", label: "Static" },
+        { id: "dynamic", label: "Dynamic" },
     ],
     goal: [
-        { id: "free", label: "Free play", note: "No limit" },
-        { id: "time", label: "Time", note: "Highest score wins" },
-        { id: "kills", label: "Kills", note: "Against the clock" },
-        { id: "warmup", label: "Warm-up", note: "Drills in a row" },
-        { id: "zen", label: "Zen", note: "No score, no clock" },
+        { id: "free", label: "Free play" },
+        { id: "time", label: "Time" },
+        { id: "kills", label: "Kills" },
+        { id: "warmup", label: "Warm-up" },
     ],
     hud: [
-        { id: "full", label: "Full", note: "Every statistic" },
-        { id: "minimal", label: "Minimal", note: "Score, time, kills, accuracy" },
-        { id: "off", label: "Off", note: "No statistics" },
+        { id: "full", label: "Full" },
+        { id: "minimal", label: "Minimal" },
+        { id: "off", label: "Off" },
     ],
     points: [
-        { id: "on", label: "On", note: "Under the crosshair" },
-        { id: "off", label: "Off", note: "Only the total in the bar" },
+        { id: "on", label: "On" },
+        { id: "off", label: "Off" },
     ],
     keys: [
-        { id: "on", label: "On", note: "WASD, jump, duck, mouse" },
-        { id: "off", label: "Off", note: "Hidden" },
+        { id: "on", label: "On" },
+        { id: "off", label: "Off" },
     ],
     hitsound: [
-        { id: "on", label: "On", note: "Tick, or a knock for the head" },
-        { id: "off", label: "Off", note: "Game sounds only" },
+        { id: "on", label: "On" },
+        { id: "off", label: "Off" },
     ],
     team: [
-        { id: "ct", label: "CT", note: "Bots are Ts", value: 3, enemy: "t" },
-        { id: "t", label: "T", note: "Bots are CTs", value: 2, enemy: "ct" },
+        { id: "ct", label: "CT", value: 3, enemy: "t" },
+        { id: "t", label: "T", value: 2, enemy: "ct" },
     ],
     look: [
-        { id: "agents", label: "Agents", note: "Random official characters" },
-        { id: "standard", label: "Standard", note: "All the same" },
+        { id: "agents", label: "Agents" },
+        { id: "standard", label: "Standard" },
     ],
+    accent: ACCENTS,
     impacts: [
-        { id: "off", label: "Off", note: "No marks", value: 0 },
-        { id: "brief", label: "1 s", note: "Gone quickly", value: 1 },
-        { id: "long", label: "4 s", note: "Shows the spray", value: 4 },
+        { id: "off", label: "Off", value: 0 },
+        { id: "brief", label: "1 s", value: 1 },
+        { id: "long", label: "4 s", value: 4 },
     ],
 };
 
 /** What the player can adjust about a goal. `key` is the setting that holds the number; goals without a limit are not listed. */
 export const TARGETS = {
-    time: { key: "seconds", title: "TIME LIMIT", isTime: true, min: 10, max: 600, step: 1, leap: 10 },
-    kills: { key: "kills", title: "KILLS TO REACH", min: 10, max: 500, step: 1, leap: 10 },
-    warmup: { key: "drill", title: "TIME PER DRILL", isTime: true, min: 10, max: 300, step: 1, leap: 10 },
+    time: { key: "seconds", title: "Time limit", isTime: true, min: 10, max: 600, step: 1, leap: 10 },
+    kills: { key: "kills", title: "Kills to reach", min: 10, max: 500, step: 1, leap: 10 },
+    warmup: { key: "drill", title: "Time per drill", isTime: true, min: 10, max: 300, step: 1, leap: 10 },
 };
 
 export const TOGGLES = ["armor", "headshot", "noreload"];
@@ -137,15 +138,17 @@ export const PAGES = ["training", "arena", "loadout", "progress", "calendar", "d
 export const BOTS = { min: 1, max: 10 };
 
 export const DEFAULTS = {
-    atmosphere: "day", weapon: "ak47", knife: "own", tint: "8E939A", movement: "mixed", speed: "normal", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full", hitsound: "on", points: "on", keys: "off", impacts: "off", team: "ct", look: "agents",
+    atmosphere: "day", weapon: "ak47", knife: "own", tint: "8E939A", movement: "mixed", speed: "normal", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full", hitsound: "on", points: "on", keys: "off", impacts: "off", team: "ct", look: "agents", accent: "auto", zen: false,
     armor: true, headshot: false, noreload: false, bots: 6, seconds: 60, kills: 100, drill: 45, drills: 4,
 };
 
 export const knife = (settings) => KNIVES.find((k) => k.id === settings.knife);
 export const choice = (settings, key) => CHOICES[key].find((o) => o.id === settings[key]);
 
+/** What is really being played. Zen is a switch above everything else: while it is on, nothing is counted and no run ends. */
+export const goalOf = (s) => (s.zen ? "free" : s.goal);
 /** When a run ends: after `seconds`, after `kills`, or never. */
-export const limits = (s) => ({ time: { seconds: s.seconds }, kills: { kills: s.kills }, warmup: { seconds: s.drill * s.drills } })[s.goal] ?? {};
+export const limits = (s) => ({ time: { seconds: s.seconds }, kills: { kills: s.kills }, warmup: { seconds: s.drill * s.drills } })[goalOf(s)] ?? {};
 /** The adjustable number as the menu shows it: 45 s, 1:15, or a plain count of kills. */
 export function targetText(s) {
     const target = TARGETS[s.goal];
@@ -154,7 +157,7 @@ export function targetText(s) {
     if (!target.isTime) return String(value);
     return value < 60 ? `${value} s` : formatTime(value);
 }
-export const goalTitle = (s) => ({ time: `${s.seconds < 60 ? `${s.seconds} second` : formatTime(s.seconds)} sprint`, kills: `${s.kills} kill race` })[s.goal] ?? choice(s, "goal").label;
+export const goalTitle = (s) => ({ time: `${s.seconds < 60 ? `${s.seconds} second` : formatTime(s.seconds)} sprint`, kills: `${s.kills} kill race` })[goalOf(s)] ?? (s.zen ? "Zen" : choice(s, "goal").label);
 
 const clamp = (value, { min, max }) => Math.min(max, Math.max(min, value));
 
@@ -165,6 +168,8 @@ export function sanitize(raw) {
     if (KNIVES.some((k) => k.id === raw?.knife)) out.knife = raw.knife;
     if (isHex(raw?.tint)) out.tint = raw.tint;
     for (const key of TOGGLES) if (typeof raw?.[key] === "boolean") out[key] = raw[key];
+    // Zen used to be one of the goals.
+    out.zen = raw?.zen === true || raw?.goal === "zen";
     if (Number.isInteger(raw?.bots)) out.bots = clamp(raw.bots, BOTS);
     if (Number.isInteger(raw?.drills)) out.drills = clamp(raw.drills, DRILLS);
     for (const target of Object.values(TARGETS)) if (Number.isInteger(raw?.[target.key])) out[target.key] = clamp(raw[target.key], target);
@@ -175,8 +180,9 @@ export function sanitize(raw) {
 export function applyButton(settings, buttonId) {
     const [kind, key, value] = buttonId.split("__");
     if (kind === "set" && CHOICES[key]?.some((o) => o.id === value)) return { ...settings, [key]: value };
-    if (kind === "toggle" && TOGGLES.includes(key)) return { ...settings, [key]: !settings[key] };
-    if (kind === "bots") return sanitize({ ...settings, bots: settings.bots + (key === "more" ? 1 : -1) });
+    if (kind === "zen") return { ...settings, zen: !settings.zen };
+    if (kind === "rule" && TOGGLES.includes(key)) return { ...settings, [key]: value === "on" };
+    if (kind === "bots") return sanitize({ ...settings, bots: Number(key) });
     if (kind === "drills") return sanitize({ ...settings, drills: Number(key) });
     if (kind === "target") {
         const target = TARGETS[settings.goal], change = { less: -target?.step, more: target?.step, muchless: -target?.leap, muchmore: target?.leap }[key];
@@ -189,10 +195,10 @@ export function applyButton(settings, buttonId) {
 }
 
 /** Options that only change how things look; switching them must not restart a run. */
-export const COSMETIC = ["atmosphere", "tint", "hud", "knife", "hitsound", "points", "keys", "impacts", "look"];
+export const COSMETIC = ["atmosphere", "tint", "hud", "knife", "hitsound", "points", "keys", "impacts", "look", "accent"];
 
 /** What may be shown and heard right now. Zen silences everything without forgetting what was chosen for the other goals. */
-export const feedback = (s) => (s.goal === "zen" ? { hud: "off", points: "off", keys: "off", hitsound: "off", impacts: "off", isCalm: true } : { hud: s.hud, points: s.points, keys: s.keys, hitsound: s.hitsound, impacts: s.impacts, isCalm: false });
+export const feedback = (s) => (s.zen ? { hud: "off", points: "off", keys: "off", hitsound: "off", impacts: "off", isCalm: true } : { hud: s.hud, points: s.points, keys: s.keys, hitsound: s.hitsound, impacts: s.impacts, isCalm: false });
 
 /** Personal bests are only comparable between runs with the same difficulty. */
 export const bestKey = (s) => {

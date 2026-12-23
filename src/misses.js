@@ -1,12 +1,12 @@
 /** Every way to miss, with the advice shown when it is the most common one. The order is also the storage order in the save file. */
 export const CAUSES = [
-    { id: "behind", label: "BEHIND", tip: "You trail moving bots. Let the crosshair catch up before you shoot." },
-    { id: "ahead", label: "AHEAD", tip: "You overtake moving bots. End the swing a little earlier." },
-    { id: "high", label: "TOO HIGH", tip: "You shoot over them. Tap instead of spraying, or aim a little lower." },
-    { id: "low", label: "TOO LOW", tip: "You shoot under them. Keep the crosshair at head height." },
-    { id: "beside", label: "BESIDE", tip: "You miss bots that stand still. Let the mouse settle before you shoot." },
-    { id: "cover", label: "COVER", tip: "You hit what they hide behind. Wait until they have stepped out." },
-    { id: "moving", label: "MOVING", tip: "You shoot while you are still moving. Stop first, then shoot." },
+    { id: "behind", label: "Behind", tip: "You trail moving bots. Let the crosshair catch up before you shoot." },
+    { id: "ahead", label: "Ahead", tip: "You overtake moving bots. End the swing a little earlier." },
+    { id: "high", label: "Too high", tip: "You shoot over them. Tap instead of spraying, or aim a little lower." },
+    { id: "low", label: "Too low", tip: "You shoot under them. Keep the crosshair at head height." },
+    { id: "beside", label: "Beside", tip: "You miss bots that stand still. Let the mouse settle before you shoot." },
+    { id: "cover", label: "Cover", tip: "You hit what they hide behind. Wait until they have stepped out." },
+    { id: "moving", label: "Moving", tip: "You shoot while you are still moving. Stop first, then shoot." },
 ];
 const MIN_MISSES = 5;
 /** Rifles get inaccurate above roughly a third of their running speed. The API does not tell the speed of a weapon; a scope halves it at least. */
