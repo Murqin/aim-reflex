@@ -1,7 +1,8 @@
 import { Instance, Console, CSPlayerPawn } from "cs_script/point_script";
 import { createBehavior } from "./behaviors.js";
 import { isRaised } from "./covers.js";
-import { choice, feedback } from "./settings.js";
+import { CHOICES, choice, feedback } from "./settings.js";
+import { castAgents, nextLook } from "./looks.js";
 
 const ACCELERATION = 2200;
 const RESPAWN_DELAY = 0.45;
@@ -18,6 +19,13 @@ export const botControllers = () => Instance.GetAllPlayerControllers().filter((c
 
 export function setBotCount(count) {
     Console.ServerCommand(`bot_quota ${count}`);
+}
+
+/** New bots join the team on their own; the ones already here have to be moved. */
+export function setBotTeam(settings) {
+    const { enemy } = choice(settings, "team"), { value } = CHOICES.team.find((t) => t.id === enemy);
+    Console.ServerCommand(`bot_join_team ${enemy.toUpperCase()}`);
+    for (const c of botControllers()) if (c.GetTeamNumber() !== value) c.JoinTeam(value);
 }
 
 export const botPositions = () =>
@@ -39,6 +47,7 @@ function deploy(controller, settings, now) {
         isRaised,
         isTaken: (spot) => taken.some((t) => t.x === spot.x && t.y === spot.y),
     });
+    pawn.SetModel(nextLook(choice(settings, "team").enemy));
     pawn.DestroyWeapons();
     pawn.GiveNamedItem(BOT_WEAPON, true);
     paint(pawn, PLAIN_COLOR);
@@ -50,8 +59,12 @@ function deploy(controller, settings, now) {
     brains.set(controller.GetPlayerSlot(), { behavior, velocity: { x: 0, y: 0 }, progressAt: now, last: { x, y } });
 }
 
+/** Picks who appears from now on. Bots that are already on the court keep their look until they come back. */
+export const castBots = (settings) => castAgents(choice(settings, "team").enemy, settings.look, settings.bots);
+
 export function redeployBots(settings, now) {
     brains.clear();
+    castBots(settings);
     for (const c of botControllers()) deploy(c, settings, now);
 }
 

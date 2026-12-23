@@ -462,8 +462,11 @@ function portalLights() {
 
 function spawns() {
     const out = [];
+    // A side seats only as many players as it has spawn points, and either side can be the one with the bots.
     for (let i = 0; i < 4; i++)
         out.push(entity("info_player_counterterrorist", { origin: [(i % 2) * 64 - 32, Math.floor(i / 2) * 64 - 32, PLATFORM.height + 8], angles: [0, 90, 0], priority: 0, enabled: 1 }));
+    for (let i = 4; i < BOTS.max; i++)
+        out.push(entity("info_player_counterterrorist", { origin: [i * 128 - 832, 50 - WALL, 8], angles: [0, 90, 0], priority: 0, enabled: 1 }));
     // Bots are moved to a lane the moment they appear.
     for (let i = 0; i < BOTS.max; i++)
         out.push(entity("info_player_terrorist", { origin: [i * 128 - 576, WALL - 50, 8], angles: [0, 270, 0], priority: 0, enabled: 1 }));

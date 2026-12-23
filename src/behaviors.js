@@ -3,7 +3,8 @@ import { BAYS, COLUMNS, COVER, COVERS, GATES, BREACH_RADIUS, WARNING_LINE } from
 const between = (a, b) => a + Math.random() * (b - a);
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const inSector = (p, sector) => sector === "full" || p.y > 60;
+/** The quarter ends before the corners of the court, so that a strafing bot stays on the screen as well. */
+const inSector = (p, sector) => sector === "full" || (sector === "quarter" ? Math.abs(p.x) < p.y * 0.8 : p.y > 60);
 /** Unit vector pointing sideways as seen from the platform. */
 const sideways = (p) => {
     const r = Math.hypot(p.x, p.y);

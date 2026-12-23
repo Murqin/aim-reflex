@@ -8,7 +8,7 @@ import { BEHAVIORS, createBehavior } from "../src/behaviors.js";
 import { layoutXml } from "../tools/ui.mjs";
 import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from "../src/score.js";
 import { addRun, chart, CHART_BARS, CHART_STEPS, averageRuns } from "../src/history.js";
-import { CAUSES, classifyMiss, explainMisses, addMisses } from "../src/misses.js";
+import { CAUSES, classifyMiss, isUnsteady, explainMisses, addMisses } from "../src/misses.js";
 import { STAGES, DRILLS, stageOf, stageAt, stageTimeLeft } from "../src/warmup.js";
 import { TINTS, HEX_KEYS, typeHex, showHex, hexFromChat, hexToColor } from "../src/tint.js";
 import { CELLS, WEEKS, addPlay, calendar, dayNumber, describeDay, duration, firstDay, monthLabels, overview } from "../src/activity.js";
@@ -187,6 +187,61 @@ test("front sector never spawns bots behind the player", () => {
             for (let i = 0; i < 100; i++) assert.ok(simulate(movement, "front", raised, 0.1).trail[0].y > 40);
 });
 
+test("the 90 degree sector keeps every bot on the screen, also with all spots taken", () => {
+    for (const movement of Object.keys(BEHAVIORS))
+        for (const raised of [true, false])
+            for (let i = 0; i < 100; i++) {
+                const { trail } = simulate(movement, "quarter", raised, 6);
+                const out = trail.find((p) => Math.hypot(p.x, p.y) > BREACH_RADIUS + 5 && Math.abs(Math.atan2(p.x, p.y)) > (50 * Math.PI) / 180);
+                assert.ok(!out, out && `${movement} bot at ${Math.round(out.x)},${Math.round(out.y)}`);
+            }
+    const crowded = createBehavior("peek", { sector: "quarter", isRaised: () => true, isTaken: () => true });
+    assert.ok(crowded.spawn.y > Math.abs(crowded.spawn.x));
+});
+
+test("a shot fired while moving is blamed on the movement, unless a cover stopped it", () => {
+    const eye = { x: 0, y: 0, z: 112 }, bot = { head: { x: 0, y: 500, z: 64 }, feet: { x: 0, y: 500, z: 0 }, velocity: { x: 200, y: 0, z: 0 } };
+    const cause = (impact) => classifyMiss({ eye, impact, targets: [bot], headOnly: false, isMoving: true });
+    assert.equal(cause({ x: -40, y: 1000, z: -12 }), "moving");
+    assert.equal(cause({ x: 2, y: 400, z: 54 }), "cover");
+    assert.equal(cause({ x: 600, y: 1000, z: -12 }), undefined);
+    const still = { speed: 0, isScoped: false, isAirborne: false };
+    assert.deepEqual([still, { ...still, speed: 60 }, { ...still, speed: 60, isScoped: true }, { ...still, speed: 215 }, { ...still, isAirborne: true }].map(isUnsteady), [false, false, true, true, true]);
+    // Runs saved before this cause existed have one number less.
+    assert.equal(addMisses([[6, 0, 2, 0, 0, 0], [0, 0, 0, 0, 0, 0, 3]]).at(-1), 3);
+});
+
+test("the player can take either side and the bots take the other one", () => {
+    for (const { id, value, enemy } of CHOICES.team) {
+        const other = CHOICES.team.find((t) => t.id === enemy);
+        assert.ok(other.id !== id && other.enemy === id && value + other.value === 5);
+    }
+    // Neither the side nor the look changes the difficulty, so records are shared.
+    assert.equal(bestKey(DEFAULTS), bestKey({ ...DEFAULTS, team: "t", look: "standard" }));
+    assert.deepEqual([sanitize({}).team, sanitize({ team: "x" }).team, sanitize({ team: "t" }).team], ["ct", "ct", "t"]);
+});
+
+test("bots look like different official characters of their own side, and never like one that is not loaded", () => {
+    const code = fs.readFileSync(new URL("../src/looks.js", import.meta.url), "utf8").replace(/^import .*$/m, "").replace(/^export /gm, "");
+    const loaded = new Set(), released = [];
+    const Instance = { Precache: ({ resources: [m] }) => ({ IsLoadedForAll: () => loaded.has(m), Release: () => released.push(m) }) };
+    const { AGENTS, STANDARD, castAgents, nextLook } = new Function("Instance", `${code}; return { AGENTS, STANDARD, castAgents, nextLook };`)(Instance);
+    assert.deepEqual([AGENTS.ct.length, AGENTS.t.length, new Set([...AGENTS.ct, ...AGENTS.t]).size], [35, 44, 79]);
+    assert.ok(AGENTS.ct.includes(STANDARD.ct) && AGENTS.t.includes(STANDARD.t));
+    castAgents("t", "agents", 10);
+    assert.equal(nextLook("t"), STANDARD.t);
+    for (const m of [...AGENTS.ct, ...AGENTS.t]) loaded.add(m);
+    assert.equal(new Set(Array.from({ length: 10 }, () => nextLook("t"))).size, 10);
+    for (let run = 0; run < 20; run++) castAgents("t", "agents", 10);
+    assert.ok(released.length > 0);
+    const seen = Array.from({ length: 10 }, () => nextLook("t"));
+    assert.equal(new Set(seen).size, 10);
+    castAgents("ct", "agents", 10);
+    for (let i = 0; i < 40; i++) assert.ok(AGENTS.ct.includes(nextLook("ct")));
+    castAgents("ct", "standard", 10);
+    assert.equal(nextLook("ct"), STANDARD.ct);
+});
+
 test("layout has the full set of rotated points", () => {
     assert.deepEqual([BAYS.length, COVERS.length, COLUMNS.length, GATES.length], [20, 12, 24, 16]);
     assert.ok(COVERS.every((c) => Math.max(Math.abs(c.x), Math.abs(c.y)) < COURT));
@@ -267,7 +322,7 @@ test("the warm-up plays every drill once and ignores the chosen movement", () =>
 
 test("zen silences everything but keeps the choices for the other goals", () => {
     const zen = applyButton({ ...DEFAULTS, keys: "on" }, "set__goal__zen");
-    assert.deepEqual(feedback(zen), { hud: "off", points: "off", keys: "off", hitsound: "off", isCalm: true });
+    assert.deepEqual(feedback(zen), { hud: "off", points: "off", keys: "off", hitsound: "off", impacts: "off", isCalm: true });
     assert.equal(feedback(applyButton(zen, "set__goal__free")).keys, "on");
     for (const key of COSMETIC) if (CHOICES[key]) assert.equal(bestKey({ ...DEFAULTS, [key]: CHOICES[key].at(-1).id }), bestKey(DEFAULTS));
 });

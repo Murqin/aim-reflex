@@ -68,7 +68,7 @@ export function layoutXml() {
 					<Panel id="summary" class="Summary"><Label class="SummaryWeapon" text="{s:weapon}" /><Label class="SummarySetup" text="{s:setup}" /></Panel>
 					${button("menu_start", "START", "Primary")}
 					${button("menu_close", "CLOSE", "Ghost")}
-					<Label class="Hint" text="USE key (E) opens this menu" />
+					<Label class="Hint" text="USE (E): menu  |  Chat !r: restart" />
 				</Panel>
 				<Panel class="Pages">
 					${page("training",
@@ -76,7 +76,8 @@ export function layoutXml() {
                         pair(section("{s:title}", target, { cls: "Target", id: "target" }), section("NUMBER OF BOTS", bots, { cls: "Narrow" }), section("BOT SPEED", CHOICES.speed.map((o) => button(`set__speed__${o.id}`, o.label, "Segment")).join(""))),
                         section("BOT MOVEMENT", cards("movement"), { id: "movement" }),
                         section("DRILLS", drills, { id: "drills", aside: "Pick the last one you want to play" }),
-                        section("RULES", TOGGLES.map((t) => toggle(`toggle__${t}`, ...TOGGLE_CARDS[t])).join("")))}
+                        section("RULES", TOGGLES.map((t) => toggle(`toggle__${t}`, ...TOGGLE_CARDS[t])).join("")),
+                        pair(section("YOUR TEAM", cards("team"), { cls: "Wide" }), section("BOT CHARACTERS", cards("look"))))}
 					${page("arena",
                         section("ATMOSPHERE", pictures, { aside: "Switching loads another map" }),
                         section("ARENA COLOR", `${TINTS.map(swatch).join("")}</Panel><Panel class="Items HexRow">${hexPad}`, { id: "tints", aside: "Pick one, enter a hex code, or type #RRGGBB in chat" }),
@@ -105,7 +106,7 @@ export function layoutXml() {
 					${page("display",
                         section("STATISTICS BAR", cards("hud")),
                         pair(section("POINTS FOR EVERY KILL", cards("points"), { cls: "Wide" }), section("PRESSED KEYS", cards("keys"))),
-                        pair(section("HIT SOUND", cards("hitsound"), { cls: "Wide" }), `<Panel class="Section" />`),
+                        pair(section("HIT SOUND", cards("hitsound"), { cls: "Wide" }), section("BULLET MARKS", cards("impacts"))),
                         `<Label class="Notice" text="Zen keeps the screen and the hit sound quiet. Your choices here return with any other goal." />`)}
 				</Panel>
 			</Panel>

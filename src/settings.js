@@ -5,19 +5,21 @@ import { formatTime } from "./stats.js";
 
 // Single definition of every option. The menu markup is generated from it and the script validates against it.
 
+/** `isMobile` marks weapons that are meant to be fired on the run. */
 export const WEAPONS = [
     { id: "ak47", label: "AK-47", icon: "ak47", item: "weapon_ak47" },
     { id: "m4a1s", label: "M4A1-S", icon: "m4a1_silencer", item: "weapon_m4a1_silencer" },
     { id: "m4a4", label: "M4A4", icon: "m4a1", item: "weapon_m4a1" },
     { id: "awp", label: "AWP", icon: "awp", item: "weapon_awp" },
+    { id: "ssg08", label: "SSG 08", icon: "ssg08", item: "weapon_ssg08" },
     { id: "galil", label: "Galil AR", icon: "galilar", item: "weapon_galilar" },
     { id: "famas", label: "FAMAS", icon: "famas", item: "weapon_famas" },
     { id: "deagle", label: "Desert Eagle", icon: "deagle", item: "weapon_deagle" },
     { id: "usps", label: "USP-S", icon: "usp_silencer", item: "weapon_usp_silencer" },
     { id: "glock", label: "Glock-18", icon: "glock", item: "weapon_glock" },
     { id: "p250", label: "P250", icon: "p250", item: "weapon_p250" },
-    { id: "mp9", label: "MP9", icon: "mp9", item: "weapon_mp9" },
-    { id: "mac10", label: "MAC-10", icon: "mac10", item: "weapon_mac10" },
+    { id: "mp9", label: "MP9", icon: "mp9", item: "weapon_mp9", isMobile: true },
+    { id: "mac10", label: "MAC-10", icon: "mac10", item: "weapon_mac10", isMobile: true },
 ];
 
 /** `definition` is the item number in items_game.txt. "own" has none: it stays the knife from the loadout of the player. */
@@ -69,8 +71,9 @@ export const CHOICES = {
         { id: "fast", label: "Fast", value: 250 },
     ],
     sector: [
-        { id: "front", label: "180°", note: "Only in front of you" },
-        { id: "full", label: "360°", note: "From every side" },
+        { id: "quarter", label: "90°", note: "Straight ahead" },
+        { id: "front", label: "180°", note: "Front half" },
+        { id: "full", label: "360°", note: "Every side" },
     ],
     platform: [
         { id: "raised", label: "Raised", note: "Above them" },
@@ -106,6 +109,19 @@ export const CHOICES = {
         { id: "on", label: "On", note: "Tick, or a knock for the head" },
         { id: "off", label: "Off", note: "Game sounds only" },
     ],
+    team: [
+        { id: "ct", label: "CT", note: "Bots are Ts", value: 3, enemy: "t" },
+        { id: "t", label: "T", note: "Bots are CTs", value: 2, enemy: "ct" },
+    ],
+    look: [
+        { id: "agents", label: "Agents", note: "Random official characters" },
+        { id: "standard", label: "Standard", note: "All the same" },
+    ],
+    impacts: [
+        { id: "off", label: "Off", note: "No marks", value: 0 },
+        { id: "brief", label: "1 s", note: "Gone quickly", value: 1 },
+        { id: "long", label: "4 s", note: "Shows the spray", value: 4 },
+    ],
 };
 
 /** What the player can adjust about a goal. `key` is the setting that holds the number; goals without a limit are not listed. */
@@ -121,7 +137,7 @@ export const PAGES = ["training", "arena", "loadout", "progress", "calendar", "d
 export const BOTS = { min: 1, max: 10 };
 
 export const DEFAULTS = {
-    atmosphere: "day", weapon: "ak47", knife: "own", tint: "8E939A", movement: "mixed", speed: "normal", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full", hitsound: "on", points: "on", keys: "off",
+    atmosphere: "day", weapon: "ak47", knife: "own", tint: "8E939A", movement: "mixed", speed: "normal", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full", hitsound: "on", points: "on", keys: "off", impacts: "off", team: "ct", look: "agents",
     armor: true, headshot: false, noreload: false, bots: 6, seconds: 60, kills: 100, drill: 45, drills: 4,
 };
 
@@ -173,10 +189,10 @@ export function applyButton(settings, buttonId) {
 }
 
 /** Options that only change how things look; switching them must not restart a run. */
-export const COSMETIC = ["atmosphere", "tint", "hud", "knife", "hitsound", "points", "keys"];
+export const COSMETIC = ["atmosphere", "tint", "hud", "knife", "hitsound", "points", "keys", "impacts", "look"];
 
 /** What may be shown and heard right now. Zen silences everything without forgetting what was chosen for the other goals. */
-export const feedback = (s) => (s.goal === "zen" ? { hud: "off", points: "off", keys: "off", hitsound: "off", isCalm: true } : { hud: s.hud, points: s.points, keys: s.keys, hitsound: s.hitsound, isCalm: false });
+export const feedback = (s) => (s.goal === "zen" ? { hud: "off", points: "off", keys: "off", hitsound: "off", impacts: "off", isCalm: true } : { hud: s.hud, points: s.points, keys: s.keys, hitsound: s.hitsound, impacts: s.impacts, isCalm: false });
 
 /** Personal bests are only comparable between runs with the same difficulty. */
 export const bestKey = (s) => {
