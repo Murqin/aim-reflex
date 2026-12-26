@@ -4,6 +4,16 @@
  */
 export const UPDATES = [
     {
+        title: "Crouching and still bots, movements to combine",
+        date: "26 Dec 2026",
+        notes: [
+            "New movement: Crouch, bots that strafe, drop down and get up again",
+            "New movement: Still, bots that stand all around you until you shoot them",
+            "Movements can be combined, pick as many as you like",
+            "A small reminder on the screen says which key opens the menu, see Display to hide it",
+        ],
+    },
+    {
         title: "Countdown music, P2000 and spawn protection",
         date: "24 Dec 2026",
         notes: [

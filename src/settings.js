@@ -1,5 +1,5 @@
 import { HAS_KNIFE_PICKER } from "./release.js";
-import { DRILLS } from "./warmup.js";
+import { DRILLS, MIXED } from "./warmup.js";
 import { TINTS, isHex } from "./tint.js";
 import { formatTime } from "./stats.js";
 import { ACCENTS } from "./accent.js";
@@ -62,11 +62,13 @@ export const ATMOSPHERES = [
 export const CHOICES = {
     atmosphere: ATMOSPHERES,
     weapon: WEAPONS,
+    /** The only one that holds a list: every bot picks one of the chosen movements each time it appears. */
     movement: [
         { id: "rush", label: "Rush" },
         { id: "strafe", label: "Strafe" },
         { id: "peek", label: "Peek" },
-        { id: "mixed", label: "Mixed" },
+        { id: "crouch", label: "Crouch" },
+        { id: "still", label: "Still" },
     ],
     speed: [
         { id: "slow", label: "Slow", value: 150 },
@@ -125,6 +127,10 @@ export const CHOICES = {
         { id: "on", label: "On" },
         { id: "off", label: "Off" },
     ],
+    reminder: [
+        { id: "on", label: "On" },
+        { id: "off", label: "Off" },
+    ],
     hitsound: [
         { id: "on", label: "On" },
         { id: "off", label: "Off" },
@@ -161,7 +167,7 @@ export const BOTS = { min: 1, max: 10 };
 export const GRID_TARGETS = { min: 1, max: 6 };
 
 export const DEFAULTS = {
-    atmosphere: "day", weapon: "ak47", knife: "own", tint: "8E939A", movement: "mixed", speed: "normal", protection: "off", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full", hitsound: "on", points: "on", keys: "off", impacts: "off", team: "ct", look: "agents", accent: "auto", zen: false,
+    atmosphere: "day", weapon: "ak47", knife: "own", tint: "8E939A", movement: MIXED, speed: "normal", protection: "off", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full", hitsound: "on", points: "on", keys: "off", reminder: "on", impacts: "off", team: "ct", look: "agents", accent: "auto", zen: false,
     armor: true, headshot: false, noreload: false, bots: 6, seconds: 60, kills: 100, drill: 45, drills: 4,
     grid: "g3", ball: "normal", gridTargets: 3, gridSeconds: 60,
 };
@@ -185,12 +191,20 @@ export function targetText(s) {
 }
 export const goalTitle = (s) => ({ time: `${s.seconds < 60 ? `${s.seconds} second` : formatTime(s.seconds)} sprint`, kills: `${s.kills} kill race`, grid: "Gridshot" })[goalOf(s)] ?? (s.zen ? "Zen" : choice(s, "goal").label);
 
+/** In the order of the menu, whatever order they were chosen in. */
+const orderMovements = (chosen) => CHOICES.movement.map((m) => m.id).filter((id) => chosen.includes(id));
+const isMixed = (movement) => movement.length === MIXED.length && MIXED.every((id) => movement.includes(id));
+export const movementText = ({ movement }) => (movement.length > 2 ? "mixed" : movement.map((id) => CHOICES.movement.find((m) => m.id === id).label.toLowerCase()).join(" + "));
+
 const clamp = (value, { min, max }) => Math.min(max, Math.max(min, value));
 
 /** Saved data can predate the current option list, so every field is checked before use. */
 export function sanitize(raw) {
     const out = { ...DEFAULTS };
     for (const key of Object.keys(CHOICES)) if (CHOICES[key].some((o) => o.id === raw?.[key])) out[key] = raw[key];
+    // It used to be a single choice.
+    const movement = orderMovements(raw?.movement === "mixed" ? MIXED : [raw?.movement ?? []].flat());
+    out.movement = movement.length ? movement : DEFAULTS.movement;
     if (KNIVES.some((k) => k.id === raw?.knife)) out.knife = raw.knife;
     if (isHex(raw?.tint)) out.tint = raw.tint;
     for (const key of TOGGLES) if (typeof raw?.[key] === "boolean") out[key] = raw[key];
@@ -207,6 +221,11 @@ export function sanitize(raw) {
 /** Applies a menu button to the settings. Returns undefined when the button is not an option. */
 export function applyButton(settings, buttonId) {
     const [kind, key, value] = buttonId.split("__");
+    if (kind === "set" && key === "movement" && CHOICES.movement.some((o) => o.id === value)) {
+        const { movement } = settings, next = movement.includes(value) ? movement.filter((id) => id !== value) : orderMovements([...movement, value]);
+        // The last one stays: bots have to do something.
+        return next.length ? { ...settings, movement: next } : settings;
+    }
     if (kind === "set" && CHOICES[key]?.some((o) => o.id === value)) return { ...settings, [key]: value };
     if (kind === "zen") return { ...settings, zen: !settings.zen };
     if (kind === "rule" && TOGGLES.includes(key)) return { ...settings, [key]: value === "on" };
@@ -224,16 +243,16 @@ export function applyButton(settings, buttonId) {
 }
 
 /** Options that only change how things look; switching them must not restart a run. */
-export const COSMETIC = ["atmosphere", "tint", "hud", "knife", "hitsound", "points", "keys", "impacts", "look", "accent"];
+export const COSMETIC = ["atmosphere", "tint", "hud", "knife", "hitsound", "points", "keys", "reminder", "impacts", "look", "accent"];
 
 /** What may be shown and heard right now. Zen silences everything without forgetting what was chosen for the other goals. */
-export const feedback = (s) => (s.zen ? { hud: "off", points: "off", keys: "off", hitsound: "off", impacts: "off", isCalm: true } : { hud: s.hud, points: s.points, keys: s.keys, hitsound: s.hitsound, impacts: s.impacts, isCalm: false });
+export const feedback = (s) => (s.zen ? { hud: "off", points: "off", keys: "off", reminder: "off", hitsound: "off", impacts: "off", isCalm: true } : { hud: s.hud, points: s.points, keys: s.keys, reminder: s.reminder, hitsound: s.hitsound, impacts: s.impacts, isCalm: false });
 
 /** Personal bests are only comparable between runs with the same difficulty. */
 export const bestKey = (s) => {
     const target = TARGETS[s.goal]?.key;
     if (isGrid(s)) return [s.goal, s.weapon, s.grid, s.ball, s.gridTargets, s.noreload ? "noreload" : "reload", ...(s[target] === DEFAULTS[target] ? [] : [`${target}${s[target]}`])].join("/");
-    return [s.goal, s.weapon, s.goal === "warmup" ? "drills" : s.movement, s.speed, s.sector, s.covers, s.bots, s.armor ? "armor" : "bare", s.headshot ? "hs" : "any", s.noreload ? "noreload" : "reload",
+    return [s.goal, s.weapon, s.goal === "warmup" ? "drills" : isMixed(s.movement) ? "mixed" : s.movement.join("+"), s.speed, s.sector, s.covers, s.bots, s.armor ? "armor" : "bare", s.headshot ? "hs" : "any", s.noreload ? "noreload" : "reload",
         // Only what differs from the first version of the map is added, which keeps the records set back then.
         ...(s.platform === "raised" ? [] : [s.platform]), ...(s.protection === "off" ? [] : [`protection-${s.protection}`]), ...(target && s[target] !== DEFAULTS[target] ? [`${target}${s[target]}`] : []), ...(s.goal === "warmup" && s.drills !== DEFAULTS.drills ? [`drills${s.drills}`] : [])].join("/");
 };

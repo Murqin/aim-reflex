@@ -12,9 +12,13 @@ const PLAIN_COLOR = { r: 255, g: 255, b: 255, a: 255 };
 /** Tinted, so a protected bot can be told from one that can be shot. See-through bots break up into specks at this distance. */
 const PROTECTED_COLOR = { r: 90, g: 150, b: 255, a: 255 };
 const blend = (from, to, t) => ({ r: Math.round(from.r + (to.r - from.r) * t), g: Math.round(from.g + (to.g - from.g) * t), b: Math.round(from.b + (to.b - from.b) * t), a: 255 });
+/** Share of the normal speed that is left while crouching, as for a player. */
+const CROUCH_PACE = 0.34;
+/** Closer than this two bots would stand in each other. Covers and columns are much further apart. */
+const SPOT_SIZE = 90;
 const BOT_WEAPON = "weapon_ak47";
 
-/** @type {Map<number, { behavior: any, velocity: {x: number, y: number}, progressAt: number, last: {x: number, y: number}, respawnAt?: number, vanishAt?: number, protectedUntil?: number }>} */
+/** @type {Map<number, { behavior: any, velocity: {x: number, y: number}, progressAt: number, last: {x: number, y: number}, look?: string, isLow?: boolean, wantsLow?: boolean, respawnAt?: number, vanishAt?: number, protectedUntil?: number }>} */
 const brains = new Map();
 
 export const botControllers = () => Instance.GetAllPlayerControllers().filter((c) => c.IsConnected() && c.IsBot());
@@ -39,17 +43,64 @@ function paint(pawn, color) {
     pawn.GetActiveWeapon()?.SetColor(color);
 }
 
+/**
+ * Scripts cannot make a bot crouch. The convar bot_force_duck can, but it means every living bot, and it is a latch: a bot that was up for one tick
+ * of it stays down after it is switched off, until its pawn is reset. So it is only switched on until the right ones start to get down, which takes
+ * a tick or two, and everyone else is reset before their crouch shows. A reset keeps place and speed, but not the health and the look.
+ */
+let duckPulse = 0;
+const LONGEST_PULSE = 5;
+const isGettingDown = (pawn) => pawn.IsDucking() || pawn.IsDucked();
+
+function standUp(pawn, brain) {
+    const health = pawn.GetHealth(), armor = pawn.GetArmor(), hasHelmet = pawn.HasHelmet();
+    pawn.Reset();
+    pawn.SetHealth(health);
+    pawn.SetArmor(armor);
+    pawn.SetHasHelmet(hasHelmet);
+    if (brain.look) pawn.SetModel(brain.look);
+    if (brain.protectedUntil !== undefined) paint(pawn, PROTECTED_COLOR);
+    brain.isLow = false;
+}
+
+function changeStances() {
+    let isPulseNeeded = false;
+    for (const c of botControllers()) {
+        const brain = brains.get(c.GetPlayerSlot()), pawn = c.GetPlayerPawn();
+        if (!brain?.behavior || !pawn?.IsAlive() || !brain.isLow === !brain.wantsLow) continue;
+        if (brain.wantsLow) isPulseNeeded = true;
+        else standUp(pawn, brain);
+    }
+    if (!isPulseNeeded || duckPulse) return;
+    duckPulse = 1;
+    Console.SetConvar("bot_force_duck", true);
+}
+
+/** Ends the pulse once it has worked. Has to run in every tick, also in those in which the bots are paused. */
+export function settleStances() {
+    if (!duckPulse) return;
+    const living = botControllers().map((c) => ({ brain: brains.get(c.GetPlayerSlot()), pawn: c.GetPlayerPawn() })).filter(({ brain, pawn }) => brain && pawn?.IsAlive());
+    if (duckPulse++ < LONGEST_PULSE && living.some(({ brain, pawn }) => brain.wantsLow && !isGettingDown(pawn))) return;
+    duckPulse = 0;
+    Console.SetConvar("bot_force_duck", false);
+    for (const { brain, pawn } of living) {
+        if (brain.wantsLow) brain.isLow = isGettingDown(pawn);
+        else standUp(pawn, brain);
+    }
+}
+
 function deploy(controller, settings, now) {
     const pawn = controller.GetPlayerPawn();
     if (!(pawn instanceof CSPlayerPawn)) return;
-    if (!pawn.IsAlive()) pawn.Reset();
+    if (!pawn.IsAlive() || isGettingDown(pawn)) pawn.Reset();
     const taken = [...brains.values()].map((b) => b.behavior?.spot).filter(Boolean);
     const behavior = createBehavior(settings.movement, {
         sector: settings.sector,
         isRaised,
-        isTaken: (spot) => taken.some((t) => t.x === spot.x && t.y === spot.y),
+        isTaken: (spot) => taken.some((t) => Math.hypot(t.x - spot.x, t.y - spot.y) < SPOT_SIZE),
     });
-    pawn.SetModel(nextLook(choice(settings, "team").enemy));
+    const look = nextLook(choice(settings, "team").enemy);
+    pawn.SetModel(look);
     pawn.DestroyWeapons();
     pawn.GiveNamedItem(BOT_WEAPON, true);
     const protection = choice(settings, "protection").value;
@@ -59,7 +110,7 @@ function deploy(controller, settings, now) {
     pawn.SetHasHelmet(settings.armor);
     const { x, y } = behavior.spawn;
     pawn.Teleport({ position: { x, y, z: 2 }, velocity: { x: 0, y: 0, z: 0 } });
-    brains.set(controller.GetPlayerSlot(), { behavior, velocity: { x: 0, y: 0 }, progressAt: now, last: { x, y }, protectedUntil: protection ? now + protection : undefined });
+    brains.set(controller.GetPlayerSlot(), { behavior, velocity: { x: 0, y: 0 }, progressAt: now, last: { x, y }, look, protectedUntil: protection ? now + protection : undefined });
 }
 
 /** Picks who appears from now on. Bots that are already on the court keep their look until they come back. */
@@ -128,6 +179,7 @@ export function updateBots(settings, now, dt, onBreach) {
 
         const position = pawn.GetAbsOrigin();
         const goal = brain.behavior.step(position, now);
+        brain.wantsLow = goal.duck === true;
         if (goal.breached) {
             onBreach(pawn);
             if (!isCalm) brain.vanishAt = now + VANISH_TIME;
@@ -140,7 +192,7 @@ export function updateBots(settings, now, dt, onBreach) {
         if (!goal.stop) {
             const dx = goal.x - position.x, dy = goal.y - position.y, d = Math.hypot(dx, dy);
             // Ease into the target so a peek ends on its mark instead of orbiting it.
-            const pace = Math.min(speed, d * 9);
+            const pace = Math.min(goal.duck ? speed * CROUCH_PACE : speed, d * 9);
             if (d > 1) wanted = { x: (dx / d) * pace, y: (dy / d) * pace };
         }
         const change = { x: wanted.x - brain.velocity.x, y: wanted.y - brain.velocity.y };
@@ -159,4 +211,5 @@ export function updateBots(settings, now, dt, onBreach) {
             deploy(controller, settings, now);
         }
     }
+    changeStances();
 }

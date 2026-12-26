@@ -12,7 +12,7 @@ Switch between them from the menu.
 
 [h2]Train what you need[/h2]
 [list]
-[*]Bots that rush, strafe, peek or do a bit of everything
+[*]Bots that rush, strafe, peek, crouch or stand still, in any mix you like
 [*]1 to 10 bots, three speeds, straight ahead, from the front or from every side
 [*]Stand on the raised platform, fight at eye level, or sink into a pit and look up at them
 [*]Play as CT or T. The bots take the other side and look like random official agents, or all the same if you prefer

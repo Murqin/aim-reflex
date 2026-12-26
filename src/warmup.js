@@ -1,9 +1,11 @@
-/** One drill after the other, from calm to hectic. Each `movement` is an option of settings.js. */
+/** What "Mixed" meant when it was an option of its own. Saved settings and records from then still refer to it. */
+export const MIXED = ["rush", "strafe", "peek"];
+/** One drill after the other, from calm to hectic. Each `movement` lists options of settings.js. */
 export const STAGES = [
-    { movement: "strafe", label: "STRAFE" },
-    { movement: "peek", label: "PEEK" },
-    { movement: "rush", label: "RUSH" },
-    { movement: "mixed", label: "MIXED" },
+    { movement: ["strafe"], label: "Strafe" },
+    { movement: ["peek"], label: "Peek" },
+    { movement: ["rush"], label: "Rush" },
+    { movement: MIXED, label: "Mixed" },
 ];
 /** The order starts over when more drills are played than there are kinds. */
 export const DRILLS = { min: 1, max: 8 };

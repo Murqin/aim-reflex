@@ -15,6 +15,7 @@ const nearest = (list, p) => list.reduce((best, q) => (distance(q, p) < distance
 /*
  * A behaviour is { spawn, step }. `step(position, now)` returns the point to walk to, or
  * { stop: true } to stand still, or { breached: true } once the bot has reached the player.
+ * `duck` on any of them makes the bot crouch, `inPlace` says that it has arrived where it is going to dodge.
  * `danger` (0 to 1) on a point tells how close the bot is to getting away.
  * To add a new movement mode, add a factory here and an entry in settings.js.
  */
@@ -58,10 +59,40 @@ function strafe(world) {
                 until = now + (resting ? between(0.12, 0.3) : between(0.3, 0.85));
             }
             if (Math.abs(offset) > 90) direction = -Math.sign(offset);
-            if (resting) return { stop: true };
-            return { x: anchor.x + side.x * direction * 400, y: anchor.y + side.y * direction * 400 };
+            if (resting) return { stop: true, inPlace: true };
+            return { x: anchor.x + side.x * direction * 400, y: anchor.y + side.y * direction * 400, inPlace: true };
         },
     };
+}
+
+/** Strafes, but drops into a crouch and gets up again, so the head never stays at one height. */
+function crouch(world) {
+    const legs = strafe(world);
+    let isLow = false, until = 0;
+    return {
+        spawn: legs.spawn,
+        step(position, now) {
+            const goal = legs.step(position, now);
+            if (!goal.inPlace) return goal;
+            // Getting down takes the engine about a quarter of a second, so anything shorter would only be a twitch.
+            if (now >= until) {
+                isLow = !isLow;
+                until = now + (isLow ? between(0.7, 1.3) : between(0.5, 1.3));
+            }
+            return { ...goal, duck: isLow };
+        },
+    };
+}
+
+/** Stands where it appears until it is shot. In front of the covers the floor is free all around the platform. */
+function still(world) {
+    let spot;
+    for (let tries = 0; tries < 60 && (!spot || world.isTaken(spot)); tries++) {
+        const angle = Math.random() * 2 * Math.PI, r = between(270, 520), p = { x: Math.cos(angle) * r, y: Math.sin(angle) * r };
+        if (inSector(p, world.sector)) spot = p;
+    }
+    spot ??= { x: 0, y: 400 };
+    return { spawn: spot, spot, step: () => ({ stop: true }) };
 }
 
 function peek(world) {
@@ -120,9 +151,7 @@ function holdGround(position) {
     };
 }
 
-export const BEHAVIORS = { rush, strafe, peek };
+export const BEHAVIORS = { rush, strafe, peek, crouch, still };
 
-export function createBehavior(movement, world) {
-    const kind = movement === "mixed" ? pickOne(Object.keys(BEHAVIORS)) : movement;
-    return BEHAVIORS[kind](world);
-}
+/** `movements` lists what the player has chosen. */
+export const createBehavior = (movements, world) => BEHAVIORS[pickOne(movements)](world);

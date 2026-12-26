@@ -2,7 +2,7 @@ import fs from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createStats, recordShot, settleShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "../src/stats.js";
-import { DEFAULTS, CHOICES, KNIVES, TOGGLES, TARGETS, BOTS, GRID_TARGETS, sanitize, applyButton, bestKey, feedback, limits, goalOf, goalTitle, targetText, isGrid, COSMETIC } from "../src/settings.js";
+import { DEFAULTS, CHOICES, KNIVES, TOGGLES, TARGETS, BOTS, GRID_TARGETS, sanitize, applyButton, bestKey, feedback, limits, goalOf, goalTitle, movementText, targetText, isGrid, COSMETIC } from "../src/settings.js";
 import { PLATFORM, BAYS, COVERS, COLUMNS, GATES, COURT, COVER, PLANTER, EDGE_PANELS, BREACH_GAP, WARNING_LINE, HULL, hullReach, rimGap } from "../src/layout.js";
 import { BEHAVIORS, createBehavior } from "../src/behaviors.js";
 import { layoutXml, accentCss } from "../tools/ui.mjs";
@@ -10,7 +10,7 @@ import { ACCENTS, ACCENT_CLASSES, accentClass, targetHex } from "../src/accent.j
 import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from "../src/score.js";
 import { addRun, chart, CHART_BARS, CHART_STEPS, averageRuns } from "../src/history.js";
 import { CAUSES, classifyMiss, isUnsteady, explainMisses, addMisses } from "../src/misses.js";
-import { STAGES, DRILLS, stageOf, stageAt, stageTimeLeft } from "../src/warmup.js";
+import { STAGES, DRILLS, MIXED, stageOf, stageAt, stageTimeLeft } from "../src/warmup.js";
 import { TINTS, HEX_KEYS, typeHex, showHex, hexFromChat, hexToColor } from "../src/tint.js";
 import { CELLS, WEEKS, addPlay, calendar, dayNumber, describeDay, duration, firstDay, monthLabels, overview } from "../src/activity.js";
 import { cellPosition, pickCell, findHit } from "../src/grid.js";
@@ -116,7 +116,7 @@ test("every button in the menu is understood by the script", () => {
 });
 
 test("a rushing bot warns before it reaches the player", () => {
-    const bot = createBehavior("rush", { sector: "front", isRaised: () => true, isTaken: () => false });
+    const bot = createBehavior(["rush"], { sector: "front", isRaised: () => true, isTaken: () => false });
     assert.equal(bot.step({ x: 0, y: WARNING_LINE + 5 }, 0).danger, 0);
     assert.equal(bot.step({ x: 0, y: WARNING_LINE - 40 }, 0).danger, 0.5);
     // Straight on and at a corner of its body, up to the very rim.
@@ -146,7 +146,7 @@ test("personal bests are separated by difficulty", () => {
 });
 
 const simulate = (movement, sector, raised, seconds) => {
-    const b = createBehavior(movement, { sector, isRaised: () => raised, isTaken: () => false });
+    const b = createBehavior([movement], { sector, isRaised: () => raised, isTaken: () => false });
     const p = { x: b.spawn.x, y: b.spawn.y }, trail = [];
     for (let now = 1; now < 1 + seconds; now += 1 / 64) {
         const g = b.step(p, now);
@@ -182,8 +182,8 @@ test("rushing bots reach the platform without running into raised covers", () =>
     }
 });
 
-test("strafing and peeking bots keep moving, stay in the court and clear of covers", () => {
-    for (const movement of ["strafe", "peek"])
+test("strafing, crouching and peeking bots keep moving, stay in the court and clear of covers", () => {
+    for (const movement of ["strafe", "peek", "crouch"])
         for (let i = 0; i < 150; i++) {
             const { trail, breached } = simulate(movement, "full", true, 14);
             assert.ok(!breached);
@@ -191,6 +191,56 @@ test("strafing and peeking bots keep moving, stay in the court and clear of cove
             const tail = trail.slice(-400), spread = Math.max(...tail.map((p) => Math.hypot(p.x - tail[0].x, p.y - tail[0].y)));
             assert.ok(spread > 15, `${movement} bot froze`);
         }
+});
+
+test("a crouching bot gets down and up again, and only where it dodges", () => {
+    for (let i = 0; i < 50; i++) {
+        const b = createBehavior(["crouch"], { sector: "full", isRaised: () => true, isTaken: () => false }), p = { ...b.spawn };
+        assert.ok(!b.step(p, 1).duck);
+        const lengths = [];
+        let since = 0, was = false;
+        for (let now = 1; now < 20; now += 1 / 64) {
+            const g = b.step(p, now);
+            if (g.duck) assert.ok(g.inPlace);
+            if (!g.stop) {
+                const d = Math.hypot(g.x - p.x, g.y - p.y) || 1, v = Math.min(215, d * 9) / 64;
+                p.x += ((g.x - p.x) / d) * v;
+                p.y += ((g.y - p.y) / d) * v;
+            }
+            if (Boolean(g.duck) === was) continue;
+            if (was) lengths.push(now - since);
+            [since, was] = [now, Boolean(g.duck)];
+        }
+        assert.ok(lengths.length > 3 && lengths.every((t) => t > 0.6 && t < 1.4), String(lengths));
+    }
+});
+
+test("still bots stand on free floor all around the player and keep apart", () => {
+    const quarters = new Set();
+    for (let run = 0; run < 100; run++) {
+        const spots = [], isTaken = (s) => spots.some((t) => Math.hypot(t.x - s.x, t.y - s.y) < 90);
+        for (let i = 0; i < BOTS.max; i++) {
+            const { spawn, step } = createBehavior(["still"], { sector: "full", isRaised: () => true, isTaken });
+            assert.ok(!isTaken(spawn) && !obstacle(spawn, HULL) && rimGap(spawn) > 60);
+            assert.deepEqual(step(spawn, 5), { stop: true });
+            spots.push(spawn);
+            quarters.add(Math.floor((Math.atan2(spawn.y, spawn.x) + Math.PI) / (Math.PI / 2)));
+        }
+    }
+    assert.ok([0, 1, 2, 3].every((q) => quarters.has(q)));
+});
+
+test("movements can be combined, the last one stays, and what was saved before keeps its records", () => {
+    const press = (s, ...ids) => ids.reduce((now, id) => applyButton(now, `set__movement__${id}`), s);
+    assert.deepEqual(press(DEFAULTS, "still", "rush").movement, ["strafe", "peek", "still"]);
+    assert.deepEqual(press(DEFAULTS, "rush", "strafe", "peek").movement, ["peek"]);
+    assert.deepEqual(DEFAULTS.movement, MIXED);
+    assert.deepEqual(press(DEFAULTS, "rush", "rush"), DEFAULTS);
+    assert.deepEqual(["mixed", "rush", "fly", [], ["still", "rush", "x"], 7, null].map((movement) => sanitize({ movement }).movement), [MIXED, ["rush"], MIXED, MIXED, ["rush", "still"], MIXED, MIXED]);
+    assert.match(bestKey(press(DEFAULTS, "rush", "strafe")), /^free\/ak47\/peek\//);
+    const keys = [DEFAULTS, press(DEFAULTS, "crouch"), press(DEFAULTS, "peek"), press(DEFAULTS, "peek", "crouch")].map(bestKey);
+    assert.equal(new Set(keys).size, keys.length);
+    assert.deepEqual([DEFAULTS, press(DEFAULTS, "peek"), press(DEFAULTS, "peek", "rush")].map(movementText), ["mixed", "rush + strafe", "strafe"]);
 });
 
 test("front sector never spawns bots behind the player", () => {
@@ -207,7 +257,7 @@ test("the 90 degree sector keeps every bot on the screen, also with all spots ta
                 const out = trail.find((p) => Math.hypot(p.x, p.y) > 230 && Math.abs(Math.atan2(p.x, p.y)) > (50 * Math.PI) / 180);
                 assert.ok(!out, out && `${movement} bot at ${Math.round(out.x)},${Math.round(out.y)}`);
             }
-    const crowded = createBehavior("peek", { sector: "quarter", isRaised: () => true, isTaken: () => true });
+    const crowded = createBehavior(["peek"], { sector: "quarter", isRaised: () => true, isTaken: () => true });
     assert.ok(crowded.spawn.y > Math.abs(crowded.spawn.x));
 });
 
@@ -325,11 +375,11 @@ test("miss advice names the biggest cause and tolerates runs saved without misse
 });
 
 test("the warm-up plays every drill once and ignores the chosen movement", () => {
-    assert.ok(STAGES.every((s) => s.movement === "mixed" || BEHAVIORS[s.movement]));
+    assert.ok(STAGES.every((s) => s.movement.every((id) => BEHAVIORS[id])));
     assert.deepEqual([0, 119.9, 120].map((t) => stageAt(t, { drill: 30, drills: 4 })), [0, 3, 3]);
     assert.equal(stageTimeLeft(120, { drill: 30, drills: 4 }), 0);
     const warmup = { ...DEFAULTS, goal: "warmup" };
-    assert.equal(bestKey(warmup), bestKey({ ...warmup, movement: "rush" }));
+    assert.equal(bestKey(warmup), bestKey({ ...warmup, movement: ["rush"] }));
 });
 
 test("every accent the menu can ask for has its colours, and the default follows the arena", () => {
@@ -348,7 +398,7 @@ test("zen is a switch above the goal: it silences everything, ends no run and gi
     assert.deepEqual(applyButton(on, "zen"), timed);
     assert.deepEqual([sanitize({ goal: "zen" }).zen, sanitize({ goal: "zen" }).goal, sanitize({ goal: "time" }).zen], [true, "free", false]);
     const zen = on;
-    assert.deepEqual(feedback(zen), { hud: "off", points: "off", keys: "off", hitsound: "off", impacts: "off", isCalm: true });
+    assert.deepEqual(feedback(zen), { hud: "off", points: "off", keys: "off", reminder: "off", hitsound: "off", impacts: "off", isCalm: true });
     assert.equal(feedback(applyButton(zen, "zen")).keys, "on");
     for (const key of COSMETIC) if (CHOICES[key]) assert.equal(bestKey({ ...DEFAULTS, [key]: CHOICES[key].at(-1).id }), bestKey(DEFAULTS));
 });

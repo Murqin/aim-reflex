@@ -1,5 +1,5 @@
 import { Entities, CustomHudLayout, CSInputs } from "cs_script/point_script";
-import { BOTS, CHOICES, GRID_TARGETS, KNIVES, PAGES, TOGGLES, TARGETS, choice, feedback, goalOf, goalTitle, isGrid, targetText } from "./settings.js";
+import { BOTS, CHOICES, GRID_TARGETS, KNIVES, PAGES, TOGGLES, TARGETS, choice, feedback, goalOf, goalTitle, isGrid, movementText, targetText } from "./settings.js";
 import { formatTime } from "./stats.js";
 import { chart, averageRuns, CHART_STEPS } from "./history.js";
 import { addMisses, explainMisses } from "./misses.js";
@@ -79,13 +79,13 @@ export const isResultsOpen = (slot) => shown.get(`${slot}/results.Open`) === tru
 
 function updateCapture(slot) {
     const wanted = isMenuOpen(slot) || isResultsOpen(slot);
-    for (const panel of ["stats", "keys", "points", "banner"]) setClass(slot, panel, "Covered", wanted);
+    for (const panel of ["stats", "keys", "points", "banner", "reminder"]) setClass(slot, panel, "Covered", wanted);
     if (hud() && hud().IsInputCaptureEnabled(slot) !== wanted) hud().SetInputCaptureEnabled(slot, wanted);
 }
 
 export function drawSettings(slot, settings) {
     for (const [key, options] of Object.entries(CHOICES))
-        for (const o of options) setClass(slot, `set__${key}__${o.id}`, "Selected", settings[key] === o.id);
+        for (const o of options) setClass(slot, `set__${key}__${o.id}`, "Selected", key === "movement" ? settings.movement.includes(o.id) : settings[key] === o.id);
     for (const name of ACCENT_CLASSES) setClass(slot, "skin", name, name === accentClass(settings));
     for (const key of TOGGLES) for (const state of ["on", "off"]) setClass(slot, `rule__${key}__${state}`, "Selected", settings[key] === (state === "on"));
     for (let n = BOTS.min; n <= BOTS.max; n++) setClass(slot, `bots__${n}`, "Selected", n === settings.bots);
@@ -94,7 +94,7 @@ export function drawSettings(slot, settings) {
     setClass(slot, "zen", "Selected", settings.zen);
     for (const k of KNIVES) setClass(slot, `knife__${k.id}`, "Selected", settings.knife === k.id);
     setText(slot, "summary", "weapon", choice(settings, "weapon").label);
-    const [count, noun] = isGrid(settings) ? [settings.gridTargets, "target"] : [settings.bots, "bot"], movement = isGrid(settings) || goalOf(settings) === "warmup" ? "" : `${choice(settings, "movement").label.toLowerCase()}, `;
+    const [count, noun] = isGrid(settings) ? [settings.gridTargets, "target"] : [settings.bots, "bot"], movement = isGrid(settings) || goalOf(settings) === "warmup" ? "" : `${movementText(settings)}, `;
     setText(slot, "summary", "setup", `${count} ${noun}${count === 1 ? "" : "s"}, ${movement}${goalTitle(settings).toLowerCase()}`);
     const target = TARGETS[settings.goal];
     if (target) {
@@ -115,6 +115,7 @@ export function drawSettings(slot, settings) {
     setClass(slot, "stats", "Hidden", visible.hud === "off");
     setClass(slot, "points", "Off", visible.points === "off");
     setClass(slot, "keys", "Off", visible.keys === "off");
+    setClass(slot, "reminder", "Off", visible.reminder === "off");
 }
 
 export const drawHex = (slot, typed) => setText(slot, "hex", "hex", showHex(typed));

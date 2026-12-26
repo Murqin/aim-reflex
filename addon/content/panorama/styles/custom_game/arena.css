@@ -168,7 +168,49 @@ Label {
     font-weight: bold;
 }
 
+.Tick {
+    height: 40px;
+    vertical-align: center;
+    padding: 0px 14px 0px 13px;
+    flow-children: right;
+}
+
+.TickBox {
+    width: 24px;
+    height: 24px;
+    margin-right: 10px;
+    vertical-align: center;
+    border: 2px solid #a8a298;
+}
+
+.Tick.Selected .TickBox {
+    border: 0px solid #00000000;
+}
+
+.TickMark {
+    width: 18px;
+    height: 18px;
+    horizontal-align: center;
+    vertical-align: center;
+    visibility: collapse;
+}
+
+.Tick.Selected .TickMark {
+    visibility: visible;
+}
+
+.Tick Label {
+    vertical-align: center;
+    font-size: 24px;
+    margin-top: 3px;
+}
+
+.Tick.Selected Label {
+    font-weight: bold;
+}
+
 .Choice:hover,
+.Tick:hover,
 .Step:hover {
     background-color: #ffffff26;
 }
@@ -804,6 +846,8 @@ Button.Day.Selected {
 .Points.Off,
 .Points.Covered,
 .Banner.Covered,
+.Reminder.Off,
+.Reminder.Covered,
 .Keys.Off {
     visibility: collapse;
 }
@@ -835,6 +879,22 @@ Button.Day.Selected {
 .Banner Label {
     font-size: 36px;
     font-weight: bold;
+}
+
+/* For whoever has closed the menu and forgot how to get it back. The corner is free because the radar is off. */
+
+.Reminder {
+    margin: 26px 0px 0px 30px;
+    padding: 8px 14px 4px 14px;
+    background-color: #0c0b0ab4;
+}
+
+.HUD_SCOREBOARD_VISIBLE .Reminder {
+    opacity: 0;
+}
+
+.Reminder Label {
+    font-size: 21px;
 }
 
 .Keys {

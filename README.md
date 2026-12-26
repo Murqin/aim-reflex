@@ -7,7 +7,7 @@ An aim and reaction training map for Counter-Strike 2. You stand in the middle o
 ![Aim Reflex in its four atmospheres](workshop/cover.jpg)
 
 - Four atmospheres: Day, Sakura, Night, and Mono in any color you like
-- Bots that rush, strafe or peek, from the front or from every side
+- Bots that rush, strafe, peek, crouch or stand still, in any mix, from the front or from every side
 - Play as CT or T against bots that look like random official agents
 - Free play, timed runs, kill goals, warm-up drills, and a Zen switch that hides every distraction
 - Score, reaction time, accuracy, where your misses go, and a training calendar

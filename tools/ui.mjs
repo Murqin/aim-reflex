@@ -16,6 +16,8 @@ const isSidearm = (w) => ["deagle", "p2000", "usps", "glock", "p250"].includes(w
 const button = (id, label, cls) => `<Button id="${id}" class="${cls}"><Label text="${label}" /></Button>`;
 const word = (id, label) => button(id, label, "Choice");
 const words = (key) => CHOICES[key].map((o) => word(`set__${key}__${o.id}`, o.label)).join("");
+/** For the one setting that takes several answers. The boxes say so, because a filled word looks like the only choice. */
+const ticks = (key) => CHOICES[key].map((o) => `<Button id="set__${key}__${o.id}" class="Tick"><Panel class="TickBox"><Image class="TickMark" src="s2r://panorama/images/icons/ui/check.vsvg" /></Panel><Label text="${o.label}" /></Button>`).join("");
 /** One setting per line: its name on the left, everything it can be on the right, without boxes around any of it. */
 const row = (name, body, { id = "", cls = "" } = {}) => `<Panel${id && ` id="${id}"`} class="Row ${cls}"><Label class="RowName" text="${name}" /><Panel class="Choices">${body}</Panel></Panel>`;
 const range = ({ min, max }) => Array.from({ length: max - min + 1 }, (_, i) => min + i);
@@ -34,7 +36,6 @@ const weeks = Array.from({ length: WEEKS }, (_, w) => `<Panel class="Week"><Pane
 const weekdays = `<Panel class="Weekdays">${WEEKDAYS.map((name, d) => `<Label class="Weekday" text="${d % 2 ? "" : name}" />`).join("")}</Panel>`;
 const legend = `<Panel class="Legend"><Label text="Less" /><Panel class="Day" />${SHADES.map((_, i) => `<Panel class="Day L${i + 1}" />`).join("")}<Label text="More" /></Panel>`;
 const keyRow = (...ids) => `<Panel class="KeyRow">${KEYS.filter((k) => ids.includes(k.id)).map((k) => `<Panel id="key_${k.id}" class="Key Key_${k.id}"><Label text="${k.label}" /></Panel>`).join("")}</Panel>`;
-const movementLabel = (id) => CHOICES.movement.find((m) => m.id === id).label;
 const sheet = (id, body) => `<Panel id="${id}" class="Sheet"><Panel class="Inner">${body}</Panel>`;
 
 /** Generated from the option list, so the menu can never offer something the script does not understand. */
@@ -55,6 +56,7 @@ export function layoutXml(updates = recentUpdates()) {
 
 		<Panel id="points" class="Points" hittest="false"><Label class="PointsText" text="{s:points}" /></Panel>
 		<Panel id="banner" class="Banner" hittest="false"><Label text="{s:banner}" /></Panel>
+		<Panel id="reminder" class="Reminder" hittest="false"><Label text="USE (E): menu" /></Panel>
 		<Panel id="keys" class="Keys" hittest="false">${keyRow("w")}${keyRow("a", "s", "d")}${keyRow("duck", "walk", "jump")}${keyRow("fire", "aim")}</Panel>
 
 		${sheet("menu", `
@@ -71,8 +73,8 @@ export function layoutXml(updates = recentUpdates()) {
                         row("Targets at once", range(GRID_TARGETS).map((n) => word(`targets__${n}`, n)).join(""), { cls: "GridOnly" }),
                         row("Grid", words("grid"), { cls: "GridOnly" }),
                         row("Target size", words("ball"), { cls: "GridOnly" }),
-                        row("Movement", words("movement"), { id: "movement", cls: "BotsOnly" }),
-                        row("Drills", `${range(DRILLS).map((n) => word(`drills__${n}`, n)).join("")}<Label class="Aside" text="${[0, 1, 2, 3].map((i) => movementLabel(stageOf(i).movement)).join(", ").toLowerCase()}, repeat" />`, { id: "drills" }),
+                        row("Movement", ticks("movement"), { id: "movement", cls: "BotsOnly" }),
+                        row("Drills", `${range(DRILLS).map((n) => word(`drills__${n}`, n)).join("")}<Label class="Aside" text="${[0, 1, 2, 3].map((i) => stageOf(i).label).join(", ").toLowerCase()}, repeat" />`, { id: "drills" }),
                         row("Speed", words("speed"), { cls: "BotsOnly" }),
                         row("Spawn protection", words("protection"), { cls: "BotsOnly" }),
                         row("Your team", words("team")),
@@ -107,6 +109,7 @@ export function layoutXml(updates = recentUpdates()) {
                         row("Statistics", words("hud"), { cls: "Calms" }),
                         row("Points per kill", words("points"), { cls: "Calms" }),
                         row("Pressed keys", words("keys"), { cls: "Calms" }),
+                        row("Menu reminder", words("reminder"), { cls: "Calms" }),
                         row("Hit sound", words("hitsound"), { cls: "Calms" }),
                         row("Bullet marks", words("impacts"), { cls: "Calms" }),
                         heading("Menu color", "Atmosphere changes with the arena, the others are the HUD colors of the game"),
@@ -132,7 +135,7 @@ export function layoutXml(updates = recentUpdates()) {
 				<Panel class="ResultStats">
 					${stat("time", "Time")}${stat("kills", "Kills")}${stat("kpm", "Kills/min")}${stat("headshots", "Headshots", "%")}${stat("accuracy", "Accuracy", "%")}${stat("reaction", "Reaction")}${stat("beststreak", "Best streak")}${stat("escapes", "Escaped")}
 				</Panel>
-				<Panel class="Stages">${heading("Points per drill")}<Panel class="Averages">${range(DRILLS).map((n) => `<Panel id="stage_${n - 1}" class="Stat"><Label class="StatValue" text="{s:score}" /><Label class="StatLabel" text="${movementLabel(stageOf(n - 1).movement)}" /></Panel>`).join("")}</Panel></Panel>
+				<Panel class="Stages">${heading("Points per drill")}<Panel class="Averages">${range(DRILLS).map((n) => `<Panel id="stage_${n - 1}" class="Stat"><Label class="StatValue" text="{s:score}" /><Label class="StatLabel" text="${stageOf(n - 1).label}" /></Panel>`).join("")}</Panel></Panel>
 				${botsOnly(heading("Where your hits landed"), `<Panel class="Averages">${stat("head", "Head")}${stat("body", "Body")}${stat("limbs", "Arms and legs")}</Panel>`, heading("Where your misses went"), misses)}`)}
 			<Panel class="Foot"><Panel class="FootRow">${button("results_again", "PLAY AGAIN", "Primary")}${button("results_menu", "Settings", "Ghost")}</Panel></Panel>
 		</Panel>
@@ -147,7 +150,7 @@ const inkOn = (hex) => {
     const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
     return r * 0.299 + g * 0.587 + b * 0.114 > 125 ? "#14110f" : "#ffffff";
 };
-const FILLED = [".Choice.Selected", ".Tile.Selected", ".Primary", ".Bar.Newest", ".Key.Down", ".RecordTag", ".Day.L1", ".Day.L2", ".Day.L3", ".Day.L4"];
+const FILLED = [".Choice.Selected", ".Tick.Selected .TickBox", ".Tile.Selected", ".Primary", ".Bar.Newest", ".Key.Down", ".RecordTag", ".Day.L1", ".Day.L2", ".Day.L3", ".Day.L4"];
 const ON_FILL = [".Choice.Selected Label", ".Tile.Selected .TileLabel", ".Primary Label", ".Key.Down Label", ".RecordTag"];
 const COLORED = [".Tab.Selected Label", ".Stat_score .StatValue", ".PointsText", ".Tip"];
 
@@ -160,7 +163,7 @@ export function accentCss() {
         rule(id, ON_FILL, `color: ${inkOn(hex)};`),
         rule(id, COLORED, `color: #${hex};`),
         rule(id, [".LogoMark"], `wash-color: #${hex};`),
-        rule(id, [".Tile.Selected .TileIcon"], `wash-color: ${inkOn(hex)};`),
+        rule(id, [".Tile.Selected .TileIcon", ".TickMark"], `wash-color: ${inkOn(hex)};`),
         rule(id, [".Picture.Selected"], `border: 3px solid #${hex};`),
     ]).join("\n")}\n${ACCENTS.filter((a) => a.hex).map((a) => `.Ac_${a.id} { background-color: #${a.hex}; }\n.Ac_${a.id} Label { color: ${inkOn(a.hex)}; }`).join("\n")}\n`;
 }

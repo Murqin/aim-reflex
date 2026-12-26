@@ -3,7 +3,7 @@ import { PLATFORM } from "./layout.js";
 import { sanitize, applyButton, bestKey, choice, knife, feedback, limits, goalOf, goalTitle, isGrid, COSMETIC, ATMOSPHERES, PAGES } from "./settings.js";
 import { createStats, recordShot, settleShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "./stats.js";
 import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from "./score.js";
-import { botControllers, setBotCount, setBotTeam, castBots, updateBots, redeployBots, onBotKilled, isUntouchable, forgetBot, botPositions, liveTargets } from "./bots.js";
+import { botControllers, setBotCount, setBotTeam, castBots, updateBots, settleStances, redeployBots, onBotKilled, isUntouchable, forgetBot, botPositions, liveTargets } from "./bots.js";
 import { updateSight, takeExposure, isSighted } from "./sight.js";
 import { addRun } from "./history.js";
 import { classifyMiss, isUnsteady } from "./misses.js";
@@ -189,7 +189,7 @@ function played() {
 }
 
 function announceStage() {
-    if (goalOf(settings) === "warmup") showBanner(slot(), `${stage + 1} / ${settings.drills}   ${stageOf(stage).label}`, Instance.GetGameTime());
+    if (goalOf(settings) === "warmup") showBanner(slot(), `${stage + 1} / ${settings.drills}   ${stageOf(stage).label.toUpperCase()}`, Instance.GetGameTime());
 }
 
 const bankStage = () => stageScores.push(stats.score - stageScores.reduce((a, b) => a + b, 0));
@@ -308,6 +308,7 @@ function think() {
         nextSilence = now + SILENCE_EVERY;
         stopMusic();
     }
+    settleStances();
     trackPlay(now, dt);
     if (isMenuOpen(slot())) return;
     if (pawn?.IsAlive() && !isResultsOpen(slot())) watchCode(pawn);
@@ -570,5 +571,5 @@ Console.RegisterCheatCommand("arena_sandbox", (args) => {
     }
 });
 Console.RegisterCheatCommand("arena_status", () => {
-    Console.Log(`[arena] ${JSON.stringify({ settings, stats: summarize(stats, runTime), clock: formatTime(clock()), round: GameRules.GetRoundRemainingTime(), finished, sighted: isGrid(settings) ? gridPositions(settings).map((p, i) => [i, p.x, p.y, p.z]) : [...liveTargets()].filter(([s]) => isSighted(s)).map(([s, p]) => [s, ...Object.values(p.GetEyePosition()).map((v) => Math.round(v * 10) / 10)]), view: traineePawn()?.GetEyeAngles(), eye: traineePawn()?.GetEyePosition(), team: trainee?.GetTeamNumber(), looks: botControllers().map((c) => [c.GetTeamNumber(), c.GetPlayerPawn()?.IsAlive(), c.GetPlayerPawn()?.GetModelName().match(/[^/]+(?=\.vmdl)/)?.[0]]), bots: botPositions().map((p) => [Math.round(p.x), Math.round(p.y), Math.round(p.z)]) })}`);
+    Console.Log(`[arena] ${JSON.stringify({ settings, stats: summarize(stats, runTime), clock: formatTime(clock()), round: GameRules.GetRoundRemainingTime(), finished, sighted: isGrid(settings) ? gridPositions(settings).map((p, i) => [i, p.x, p.y, p.z]) : [...liveTargets()].filter(([s]) => isSighted(s)).map(([s, p]) => [s, ...Object.values(p.GetEyePosition()).map((v) => Math.round(v * 10) / 10)]), view: traineePawn()?.GetEyeAngles(), eye: traineePawn()?.GetEyePosition(), team: trainee?.GetTeamNumber(), looks: botControllers().map((c) => [c.GetTeamNumber(), c.GetPlayerPawn()?.IsAlive(), c.GetPlayerPawn()?.GetModelName().match(/[^/]+(?=\.vmdl)/)?.[0]]), ducked: botControllers().filter((c) => c.GetPlayerPawn()?.IsDucked()).map((c) => c.GetPlayerSlot()), bots: botPositions().map((p) => [Math.round(p.x), Math.round(p.y), Math.round(p.z)]) })}`);
 });
