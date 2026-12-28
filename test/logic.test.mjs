@@ -3,9 +3,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createStats, recordShot, settleShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "../src/stats.js";
 import { DEFAULTS, CHOICES, KNIVES, TOGGLES, TARGETS, BOTS, GRID_TARGETS, sanitize, applyButton, bestKey, feedback, limits, goalOf, goalTitle, movementText, targetText, isGrid, COSMETIC } from "../src/settings.js";
-import { PLATFORM, BAYS, COVERS, COLUMNS, GATES, COURT, COVER, PLANTER, EDGE_PANELS, BREACH_GAP, WARNING_LINE, HULL, hullReach, rimGap } from "../src/layout.js";
+import { PLATFORM, BAYS, COVERS, COLUMNS, GATES, COURT, COVER, PLANTER, EDGE_PANELS, GATE_POSTS, GATE_POST_RADIUS, BREACH_GAP, WARNING_LINE, HULL, hullReach, rimGap } from "../src/layout.js";
 import { BEHAVIORS, createBehavior } from "../src/behaviors.js";
-import { walk } from "../src/motion.js";
+import { isStuck, newTrack, walk } from "../src/motion.js";
 import { layoutXml, accentCss } from "../tools/ui.mjs";
 import { ACCENTS, ACCENT_CLASSES, accentClass, targetHex } from "../src/accent.js";
 import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from "../src/score.js";
@@ -168,6 +168,7 @@ const obstacle = (p, margin) => {
     const inBox = (c, w, d) => Math.abs(p.x - c.x) < w / 2 + margin && Math.abs(p.y - c.y) < d / 2 + margin;
     if (COVERS.some((c) => (c.side % 2 ? inBox(c, COVER.depth, COVER.width) : inBox(c, COVER.width, COVER.depth)))) return "cover";
     if (COLUMNS.some((c) => inBox(c, 54, 54))) return "column";
+    if (GATE_POSTS.some((c) => inBox(c, 2 * GATE_POST_RADIUS, 2 * GATE_POST_RADIUS))) return "gate post";
     const near = (v) => Math.abs(v) > PLANTER.inner - 26 - margin && Math.abs(v) < PLANTER.outer + margin;
     return near(p.x) && near(p.y) ? "planter" : undefined;
 };
@@ -227,6 +228,25 @@ test("the behaviour tree looks at the slot in which the script puts its signal t
     assert.ok(fs.existsSync(new URL(`../addon/game/${path}`, import.meta.url)));
     assert.match(read("src/bots.js"), new RegExp(`FindWeaponBySlot\\(CSGearSlot\\.${slot}\\)`));
     assert.ok(tree.indexOf("action_standup") > tree.indexOf("condition_is_inv_slot_empty") && tree.indexOf("action_crouch") > tree.indexOf("action_standup"));
+});
+
+test("a bot that dodges on the spot is not stuck, one that stands against a wall is", () => {
+    for (const movement of ["crouch", "strafe", "peek"])
+        for (let i = 0; i < 60; i++) {
+            // As slow as it gets: the lowest speed, crouched all the time.
+            const b = createBehavior([movement], { sector: "full", isRaised: () => true, isTaken: () => false }), p = { ...b.spawn }, track = newTrack(p, 0);
+            let velocity = { x: 0, y: 0 };
+            for (let now = 0; now < 40; now += 1 / 64) {
+                const g = b.step(p, now, true), dx = g.x - p.x, dy = g.y - p.y, d = Math.hypot(dx, dy) || 1, v = Math.min(51, d * 9);
+                velocity = walk(velocity, g.stop ? { x: 0, y: 0 } : { x: (dx / d) * v, y: (dy / d) * v }, 1 / 64);
+                p.x += velocity.x / 64;
+                p.y += velocity.y / 64;
+                assert.ok(!isStuck(track, p, g.stop === true, now), `${movement} bot at ${Math.round(p.x)},${Math.round(p.y)}`);
+            }
+        }
+    const wall = { x: 5, y: 5 }, track = newTrack(wall, 0);
+    assert.deepEqual([1, 1.9, 2.1].map((now) => isStuck(track, wall, false, now)), [false, false, true]);
+    assert.equal(isStuck(track, wall, true, 9), false);
 });
 
 test("bots gain and lose speed like a player", () => {

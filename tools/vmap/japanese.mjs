@@ -1,6 +1,6 @@
 // Timber-frame dressing for the sakura atmosphere. Same footprint as the modern facade, so gameplay is untouched.
 import { box, prism, mat } from "./shapes.mjs";
-import { COURT, WALL, COLUMN_X, COLUMN_Y } from "../../src/layout.js";
+import { COURT, WALL, COLUMN_X, COLUMN_Y, GATE_POSTS } from "../../src/layout.js";
 
 const J = {
     timber: mat("aim_reflex/wood_dark", 64),
@@ -111,11 +111,11 @@ export function stoneLantern(add, x, y) {
     }
 }
 
-/** Gate in front of the centre door. The posts stand clear of every bot route. */
+/** Gate in front of the centre door. The bots keep clear of its posts, see GATE_POSTS. */
 export function torii(add) {
-    const y = COURT - 60;
+    const { y } = GATE_POSTS[0];
     // Low enough to stand free of the eaves behind it
-    for (const x of [-110, 110]) {
+    for (const { x } of GATE_POSTS.slice(0, 2)) {
         add(prism(12, 10.5, 0, 16, J.timber, [x, y]));
         add(prism(12, 8.5, 16, 176, J.vermilion, [x, y]));
     }

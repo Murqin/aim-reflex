@@ -21,6 +21,10 @@ export const WARNING_LINE = 364;
 /** Where the wooden bench around a planter starts, or the stone lantern in front of it on Sakura. */
 export const PLANTER_RIM = 540;
 
+/** The posts of the gate on the north and south side of Sakura. The bots keep clear of them on every map, the others have nothing there. */
+export const GATE_POSTS = [[-110, 836], [110, 836], [-110, -836], [110, -836]].map(([x, y]) => ({ x, y }));
+export const GATE_POST_RADIUS = 11;
+
 export const COVER = { width: 112, depth: 32, height: 84 };
 export const COLUMN_X = [-640, -384, -128, 128, 384, 640];
 export const COLUMN_Y = 920;

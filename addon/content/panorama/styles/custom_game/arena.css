@@ -1077,7 +1077,7 @@ Button.Day.Selected {
     background-color: #ffffff30;
 }
 
-/* Above the crosshair, because the room below it is a likely place for the speed */
+/* Above the crosshair at first, because the room below it is a likely place for the speed */
 
 .EditorBar {
     horizontal-align: center;
@@ -1086,6 +1086,11 @@ Button.Day.Selected {
     padding: 14px 20px 10px 20px;
     flow-children: down;
     background-color: #1e1e1d;
+}
+
+.Editor.Low .EditorBar {
+    margin-bottom: 0px;
+    margin-top: 230px;
 }
 
 .EditorBar .Hint {

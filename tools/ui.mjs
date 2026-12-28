@@ -42,7 +42,7 @@ const sheet = (id, body) => `<Panel id="${id}" class="Sheet"><Panel class="Inner
 /** Moves with its place on the screen. The panel inside keeps its own style until the player has chosen one. */
 const frame = (id, cls, body) => `<Panel id="frame_${id}" class="Frame Frame_${id}" hittest="false"><Panel id="${id}" class="Widget ${cls}" hittest="false">${body}</Panel></Panel>`;
 const cells = Array.from({ length: PLACES.rows }, (_, r) => `<Panel class="CellRow">${Array.from({ length: PLACES.columns }, (_, c) => `<Button id="cell__${c}__${r}" class="Cell" />`).join("")}</Panel>`).join("");
-const editor = `<Panel id="editor" class="Editor"><Panel class="Cells">${cells}</Panel><Panel class="EditorBar"><Label class="Hint" text="Pick one, then click where it should go" /><Panel class="Choices">${WIDGETS.map((w) => word(`pick__${w.id}`, w.label)).join("")}</Panel><Panel class="Choices">${word("editor_done", "Done")}${word("editor_reset", "Reset all")}</Panel></Panel></Panel>`;
+const editor = `<Panel id="editor" class="Editor"><Panel class="Cells">${cells}</Panel><Panel class="EditorBar"><Label class="Hint" text="Pick one, then click where it should go" /><Panel class="Choices">${WIDGETS.map((w) => word(`pick__${w.id}`, w.label)).join("")}</Panel><Panel class="Choices">${word("editor_done", "Done")}${word("editor_reset", "Reset all")}${word("editor_flip", "Move this bar")}</Panel></Panel></Panel>`;
 
 /** Generated from the option list, so the menu can never offer something the script does not understand. */
 export function layoutXml(updates = recentUpdates()) {

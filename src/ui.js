@@ -77,9 +77,16 @@ export function showMenu(slot, open) {
 /** While panels are being placed the menu stays open underneath, so the game keeps waiting and the mouse stays free. */
 export function showEditor(slot, open) {
     setClass(slot, "skin", "Editing", open);
-    for (const { id, sample } of open ? WIDGETS : []) if (sample) setText(slot, id, id, sample);
+    if (open) {
+        for (const { id, sample } of WIDGETS) if (sample) setText(slot, id, id, sample);
+        // The samples take the place of notes that may still be on screen, and must not come back when the editor closes.
+        setClass(slot, "points", "Loss", false);
+        pointsUntil = bannerUntil = 0;
+    }
     updateCapture(slot);
 }
+/** The bar covers some of the places, so it can step aside. */
+export const flipEditorBar = (slot) => setClass(slot, "editor", "Low", shown.get(`${slot}/editor.Low`) !== true);
 export const isEditing = (slot) => shown.get(`${slot}/skin.Editing`) === true;
 
 export function drawPicked(slot, picked) {

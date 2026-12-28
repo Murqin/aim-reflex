@@ -1,4 +1,4 @@
-import { BAYS, COLUMNS, COURT, COVER, COVERS, GATES, BREACH_GAP, HULL, PLANTER, PLANTER_RIM, WARNING_LINE, rimGap } from "./layout.js";
+import { BAYS, COLUMNS, COURT, COVER, COVERS, GATES, GATE_POSTS, GATE_POST_RADIUS, BREACH_GAP, HULL, PLANTER, PLANTER_RIM, WARNING_LINE, rimGap } from "./layout.js";
 
 const between = (a, b) => a + Math.random() * (b - a);
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
@@ -38,7 +38,7 @@ function strafe(world) {
     const gate = pickOne(GATES.filter((g) => inSector(g, world.sector)));
     // Two open bands exist: in front of the covers, and behind them. The far one is only free of planters near the middle.
     const far = Math.min(Math.abs(gate.x), Math.abs(gate.y)) < 200 && Math.random() < 0.4;
-    const depth = far ? between(1.28, 1.4) : between(0.66, 0.8);
+    const depth = far ? between(1.22, 1.34) : between(0.66, 0.8);
     const anchor = { x: gate.x * depth, y: gate.y * depth };
     const bay = nearest(BAYS, gate);
     const route = far ? [bay.door, anchor] : [bay.door, gate, anchor];
@@ -86,11 +86,12 @@ function crouch(world) {
     };
 }
 
-/** What stands on the court, as boxes. The planters are tall enough to hide a bot, and so is a cover while it is raised. */
+/** What stands on the court, as boxes. The planters and posts are tall enough to hide a bot, and so is a cover while it is raised. */
 const PLANTER_BOXES = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([sx, sy]) => {
     const middle = (PLANTER_RIM + PLANTER.outer) / 2, half = (PLANTER.outer - PLANTER_RIM) / 2;
     return { x: sx * middle, y: sy * middle, halfX: half, halfY: half };
 });
+const POST_BOXES = GATE_POSTS.map((p) => ({ ...p, halfX: GATE_POST_RADIUS, halfY: GATE_POST_RADIUS }));
 const COVER_BOXES = COVERS.map(({ name, x, y, side }) => ({ name, x, y, halfX: (side % 2 ? COVER.depth : COVER.width) / 2, halfY: (side % 2 ? COVER.width : COVER.depth) / 2 }));
 
 /** Whether a body on its straight way from the middle of the platform to `p` would touch the box. With `p` inside the box it always does. */
@@ -119,7 +120,7 @@ function still(world) {
     let spot;
     for (let tries = 0; tries < 200 && (!spot || world.isTaken(spot)); tries++) {
         const p = { x: between(-STILL_REACH, STILL_REACH), y: between(-STILL_REACH, STILL_REACH) };
-        if (rimGap(p) < STILL_GAP || !inSector(p, world.sector) || PLANTER_BOXES.some((box) => isBehind(p, box))) continue;
+        if (rimGap(p) < STILL_GAP || !inSector(p, world.sector) || [...PLANTER_BOXES, ...POST_BOXES].some((box) => isBehind(p, box))) continue;
         // A lowered cover can come up again, so nobody may stand on top of it either.
         if (COVER_BOXES.some((box) => (world.isRaised(box.name) ? isBehind(p, box) : isInside(p, box)))) continue;
         spot = p;

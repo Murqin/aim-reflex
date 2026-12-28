@@ -3,7 +3,7 @@ import { PLATFORM } from "./layout.js";
 import { sanitize, applyButton, bestKey, choice, knife, feedback, limits, goalOf, goalTitle, isGrid, COSMETIC, ATMOSPHERES, PAGES } from "./settings.js";
 import { createStats, recordShot, settleShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "./stats.js";
 import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from "./score.js";
-import { botControllers, seatBots, castBots, updateBots, redeployBots, onBotKilled, isUntouchable, forgetBot, botPositions, liveTargets } from "./bots.js";
+import { botControllers, seatBots, castBots, updateBots, holdBots, redeployBots, onBotKilled, isUntouchable, forgetBot, botPositions, liveTargets } from "./bots.js";
 import { updateSight, takeExposure, isSighted } from "./sight.js";
 import { addRun } from "./history.js";
 import { classifyMiss } from "./misses.js";
@@ -19,7 +19,7 @@ import { clearGrid, keepGrid, paintGrid, shootGrid, gridPositions } from "./targ
 import { setPlatform, standingHeight, lowestHeight } from "./platform.js";
 import { updateEdge } from "./edge.js";
 import { setCovers, updateCovers } from "./covers.js";
-import { isLayout, forgetScreen, showMenu, showPage, showResults, isMenuOpen, isResultsOpen, drawSettings, drawStats, drawResults, drawHistory, showPoints, showBanner, updateNotes, drawKeys, drawStages, drawHex, drawCalendar, drawDay, drawGauge, drawPicked, showEditor, isEditing } from "./ui.js";
+import { isLayout, forgetScreen, showMenu, showPage, showResults, isMenuOpen, isResultsOpen, drawSettings, drawStats, drawResults, drawHistory, showPoints, showBanner, updateNotes, drawKeys, drawStages, drawHex, drawCalendar, drawDay, drawGauge, drawPicked, showEditor, isEditing, flipEditorBar } from "./ui.js";
 
 // mp_timelimit must stay as the game mode sets it: with 0 the freeze time of Custom never ends and nobody can shoot.
 const SERVER_RULES = {
@@ -331,6 +331,7 @@ function think() {
         stopMusic();
     }
     trackPlay(now, dt);
+    if (finished || isMenuOpen(slot())) holdBots();
     if (isMenuOpen(slot())) return;
     if (pawn?.IsAlive() && !isResultsOpen(slot())) watchCode(pawn);
     runTime += dt;
@@ -412,6 +413,7 @@ function pressEditor(buttonId) {
         drawStats(slot(), summarize(stats, runTime), clock());
         showEditor(slot(), true);
     } else if (buttonId === "editor_done") showEditor(slot(), false);
+    else if (buttonId === "editor_flip") flipEditorBar(slot());
     else return false;
     drawPicked(slot(), picked);
     return true;
