@@ -5,11 +5,14 @@ import { createStats, recordShot, settleShot, recordHit, recordKill, recordReact
 import { DEFAULTS, CHOICES, KNIVES, TOGGLES, TARGETS, BOTS, GRID_TARGETS, sanitize, applyButton, bestKey, feedback, limits, goalOf, goalTitle, movementText, targetText, isGrid, COSMETIC } from "../src/settings.js";
 import { PLATFORM, BAYS, COVERS, COLUMNS, GATES, COURT, COVER, PLANTER, EDGE_PANELS, BREACH_GAP, WARNING_LINE, HULL, hullReach, rimGap } from "../src/layout.js";
 import { BEHAVIORS, createBehavior } from "../src/behaviors.js";
+import { walk } from "../src/motion.js";
 import { layoutXml, accentCss } from "../tools/ui.mjs";
 import { ACCENTS, ACCENT_CLASSES, accentClass, targetHex } from "../src/accent.js";
 import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from "../src/score.js";
 import { addRun, chart, CHART_BARS, CHART_STEPS, averageRuns } from "../src/history.js";
-import { CAUSES, classifyMiss, isUnsteady, explainMisses, addMisses } from "../src/misses.js";
+import { CAUSES, classifyMiss, explainMisses, addMisses } from "../src/misses.js";
+import { isUnsteady, paceOf, topSpeed } from "../src/speed.js";
+import { PLACES, WIDGETS, placeClasses, placeOf, placesCss, sanitizePlaces } from "../src/places.js";
 import { STAGES, DRILLS, MIXED, stageOf, stageAt, stageTimeLeft } from "../src/warmup.js";
 import { TINTS, HEX_KEYS, typeHex, showHex, hexFromChat, hexToColor } from "../src/tint.js";
 import { CELLS, WEEKS, addPlay, calendar, dayNumber, describeDay, duration, firstDay, monthLabels, overview } from "../src/activity.js";
@@ -109,7 +112,7 @@ test("unknown or corrupt saved settings fall back to defaults", () => {
 test("every button in the menu is understood by the script", () => {
     const ids = [...layoutXml().matchAll(/<Button id="([^"]+)"/g)].map((m) => m[1]);
     assert.equal(new Set(ids).size, ids.length);
-    const options = ids.filter((id) => !/^(menu|results|tab|hex|day)_/.test(id));
+    const options = ids.filter((id) => !/^(menu|results|tab|hex|day|cell|pick|editor)_/.test(id));
     assert.equal(options.length, Object.values(CHOICES).flat().length + TOGGLES.length * 2 + (KNIVES.length > 1 ? KNIVES.length : 0) + TINTS.length + DRILLS.max + BOTS.max + GRID_TARGETS.max + 1 + 4);
     for (const id of options) assert.ok(applyButton(DEFAULTS, id), id);
     assert.equal(applyButton(DEFAULTS, "set__weapon__nope"), undefined);
@@ -145,17 +148,17 @@ test("personal bests are separated by difficulty", () => {
     assert.equal(new Set(keys).size, keys.length);
 });
 
-const simulate = (movement, sector, raised, seconds) => {
+const simulate = (movement, sector, raised, seconds, speed = 250) => {
     const b = createBehavior([movement], { sector, isRaised: () => raised, isTaken: () => false });
     const p = { x: b.spawn.x, y: b.spawn.y }, trail = [];
+    let velocity = { x: 0, y: 0 };
     for (let now = 1; now < 1 + seconds; now += 1 / 64) {
-        const g = b.step(p, now);
+        const g = b.step(p, now, false);
         if (g.breached) return { trail, breached: true };
-        if (!g.stop) {
-            const dx = g.x - p.x, dy = g.y - p.y, d = Math.hypot(dx, dy) || 1, v = Math.min(215, d * 9) / 64;
-            p.x += (dx / d) * v;
-            p.y += (dy / d) * v;
-        }
+        const dx = g.x - p.x, dy = g.y - p.y, d = Math.hypot(dx, dy) || 1, v = Math.min(speed, d * 9);
+        velocity = walk(velocity, g.stop ? { x: 0, y: 0 } : { x: (dx / d) * v, y: (dy / d) * v }, 1 / 64);
+        p.x += velocity.x / 64;
+        p.y += velocity.y / 64;
         trail.push({ ...p });
     }
     return { trail, breached: false };
@@ -193,41 +196,99 @@ test("strafing, crouching and peeking bots keep moving, stay in the court and cl
         }
 });
 
-test("a crouching bot gets down and up again, and only where it dodges", () => {
+test("a crouching bot stays down long enough to be seen, however long the engine takes to let it", () => {
     for (let i = 0; i < 50; i++) {
         const b = createBehavior(["crouch"], { sector: "full", isRaised: () => true, isTaken: () => false }), p = { ...b.spawn };
-        assert.ok(!b.step(p, 1).duck);
+        assert.ok(!b.step(p, 1, false).duck);
         const lengths = [];
-        let since = 0, was = false;
-        for (let now = 1; now < 20; now += 1 / 64) {
-            const g = b.step(p, now);
+        let askedAt, lowAt;
+        for (let now = 1, delay = 0; now < 30; now += 1 / 64) {
+            const isLow = askedAt !== undefined && now - askedAt >= delay, g = b.step(p, now, isLow);
             if (g.duck) assert.ok(g.inPlace);
+            if (isLow && lowAt === undefined) lowAt = now;
             if (!g.stop) {
                 const d = Math.hypot(g.x - p.x, g.y - p.y) || 1, v = Math.min(215, d * 9) / 64;
                 p.x += ((g.x - p.x) / d) * v;
                 p.y += ((g.y - p.y) / d) * v;
             }
-            if (Boolean(g.duck) === was) continue;
-            if (was) lengths.push(now - since);
-            [since, was] = [now, Boolean(g.duck)];
+            if (g.duck && askedAt === undefined) [askedAt, delay] = [now, Math.random() * 1.5];
+            if (!g.duck && askedAt !== undefined) {
+                lengths.push(now - lowAt);
+                askedAt = lowAt = undefined;
+            }
         }
-        assert.ok(lengths.length > 3 && lengths.every((t) => t > 0.6 && t < 1.4), String(lengths));
+        assert.ok(lengths.length > 3 && lengths.every((s) => s > 0.7 && s < 1.7), String(lengths));
     }
 });
 
-test("still bots stand on free floor all around the player and keep apart", () => {
-    const quarters = new Set();
-    for (let run = 0; run < 100; run++) {
+test("the behaviour tree looks at the slot in which the script puts its signal to crouch", () => {
+    const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8"), tree = read("addon/game/scripts/ai/aim_reflex.kv3");
+    const [, slot] = tree.match(/slot = "(\w+)"/), [, path] = read("src/main.js").match(/"mp_bot_ai_bt", "([^"]+)"/);
+    assert.ok(fs.existsSync(new URL(`../addon/game/${path}`, import.meta.url)));
+    assert.match(read("src/bots.js"), new RegExp(`FindWeaponBySlot\\(CSGearSlot\\.${slot}\\)`));
+    assert.ok(tree.indexOf("action_standup") > tree.indexOf("condition_is_inv_slot_empty") && tree.indexOf("action_crouch") > tree.indexOf("action_standup"));
+});
+
+test("bots gain and lose speed like a player", () => {
+    const time = (from, wanted, isDone) => {
+        let v = { x: from, y: 0 }, ticks = 0;
+        while (!isDone(v.x) && ticks < 200) [v, ticks] = [walk(v, { x: wanted, y: 0 }, 1 / 64), ticks + 1];
+        return ticks / 64;
+    };
+    const toFull = time(0, 215, (x) => x > 204), toStop = time(215, 0, (x) => x < 1), back = time(-215, 215, (x) => x > 204);
+    assert.ok(toFull > 0.2 && toFull < 0.4 && toStop < 0.13 && back > 0.3 && back < 0.5, [toFull, toStop, back].join(" "));
+    let v = { x: 0, y: 0 };
+    for (let i = 0; i < 300; i++) v = walk(v, { x: 90, y: -120 }, 1 / 64);
+    assert.ok(Math.abs(v.x - 90) < 0.01 && Math.abs(v.y + 120) < 0.01);
+});
+
+test("still bots stand anywhere on free floor, in sight of the player and apart from each other", () => {
+    const quarters = new Set(), reach = { near: 0, far: 0 };
+    const isHidden = (p, margin) => Array.from({ length: 200 }, (_, i) => ({ x: (p.x * i) / 200, y: (p.y * i) / 200 })).some((q) => obstacle(q, margin));
+    for (let run = 0; run < 200; run++) {
         const spots = [], isTaken = (s) => spots.some((t) => Math.hypot(t.x - s.x, t.y - s.y) < 90);
         for (let i = 0; i < BOTS.max; i++) {
             const { spawn, step } = createBehavior(["still"], { sector: "full", isRaised: () => true, isTaken });
-            assert.ok(!isTaken(spawn) && !obstacle(spawn, HULL) && rimGap(spawn) > 60);
+            assert.ok(!isTaken(spawn) && !obstacle(spawn, HULL) && rimGap(spawn) > 60 && Math.max(Math.abs(spawn.x), Math.abs(spawn.y)) < COURT - HULL);
+            assert.ok(!isHidden(spawn, HULL - 1), `hidden at ${Math.round(spawn.x)},${Math.round(spawn.y)}`);
+            if (Math.hypot(spawn.x, spawn.y) < 400) reach.near++;
+            if (Math.max(Math.abs(spawn.x), Math.abs(spawn.y)) > 700) reach.far++;
             assert.deepEqual(step(spawn, 5), { stop: true });
             spots.push(spawn);
             quarters.add(Math.floor((Math.atan2(spawn.y, spawn.x) + Math.PI) / (Math.PI / 2)));
         }
     }
     assert.ok([0, 1, 2, 3].every((q) => quarters.has(q)));
+    assert.ok(reach.near > 100 && reach.far > 100, JSON.stringify(reach));
+    // Without raised covers their shadow is free as well, but not the plates they come out of.
+    for (let i = 0; i < 500; i++) assert.ok(!obstacle(createBehavior(["still"], { sector: "front", isRaised: () => false, isTaken: () => false }).spawn, HULL));
+});
+
+test("a gun is steady up to a third of its own speed, which includes crouching but not walking", () => {
+    const pace = (weapon, speed, more = {}) => paceOf({ speed, top: topSpeed(CHOICES.weapon.find((w) => w.id === weapon), more.isScoped), isAirborne: false, ...more });
+    assert.ok(CHOICES.weapon.every((w) => w.speed >= 200 && w.speed <= 240));
+    for (const { id, speed } of CHOICES.weapon) assert.deepEqual([0, 0.34, 0.4, 0.52, 0.6, 1].map((share) => pace(id, speed * share)), ["Steady", "Steady", "Drifting", "Drifting", "Running", "Running"], id);
+    assert.deepEqual([pace("awp", 60), pace("awp", 60, { isScoped: true }), pace("ssg08", 60, { isScoped: true })], ["Steady", "Running", "Steady"]);
+    assert.equal(pace("ak47", 0, { isAirborne: true }), "Running");
+    assert.deepEqual([70, 90].map((speed) => isUnsteady({ speed, top: 215, isAirborne: false })), [false, true]);
+});
+
+test("panels can be moved to every place, anything else stays where the style sheet puts it", () => {
+    const xml = layoutXml(), css = placesCss();
+    assert.deepEqual([placeOf("cell__0__0"), placeOf("cell__20__12"), placeOf("cell__21__0"), placeOf("cell__1"), placeOf("set__hud__off")], [[0, 0], [20, 12], undefined, undefined, undefined]);
+    for (const { id } of WIDGETS) for (const part of [`id="${id}"`, `id="frame_${id}"`, `id="pick__${id}"`]) assert.equal(xml.split(part).length, 2, part);
+    assert.equal([...xml.matchAll(/id="(cell__\d+__\d+)"/g)].filter(([, id]) => placeOf(id)).length, PLACES.columns * PLACES.rows);
+    // The middle spans the whole screen, the outermost ones a single place at either edge.
+    assert.match(css, /\.Column_10 \{ width: 100\.000%; horizontal-align: left; \}/);
+    assert.match(css, /\.Column_20 \{ width: 4\.762%; horizontal-align: right; \}/);
+    assert.match(css, /\.Line_0 \{ height: 7\.692%; vertical-align: top; \}/);
+    // What does not fit around its place goes to the edge, and only then.
+    assert.deepEqual([["gauge", [10, 7]], ["stats", [10, 1]], ["stats", [2, 0]], ["stats", [19, 6]], ["keys", [20, 12]]].map(([id, place]) => placeClasses(id, place)), [["Column_10", "Line_7"], ["Column_10", "Line_1"], ["AtLeft", "Line_0"], ["AtRight", "Line_6"], ["AtRight", "AtBottom"]]);
+    const style = css + fs.readFileSync(new URL("../addon/content/panorama/styles/custom_game/arena.css", import.meta.url), "utf8");
+    for (const { id } of WIDGETS) for (let c = 0; c < PLACES.columns; c++) for (let r = 0; r < PLACES.rows; r++) for (const name of placeClasses(id, [c, r])) assert.ok(style.includes(`.${name} `), name);
+    assert.deepEqual(sanitizePlaces({ stats: [3, 4], keys: [99, 0], points: "x", gauge: [1.5, 2], hack: [1, 1] }), { stats: [3, 4] });
+    const moved = { ...DEFAULTS, places: { keys: [2, 9] } };
+    assert.deepEqual([sanitize(JSON.parse(JSON.stringify(moved))), bestKey(moved), COSMETIC.includes("places")], [moved, bestKey(DEFAULTS), true]);
 });
 
 test("movements can be combined, the last one stays, and what was saved before keeps its records", () => {
@@ -267,8 +328,6 @@ test("a shot fired while moving is blamed on the movement, unless a cover stoppe
     assert.equal(cause({ x: -40, y: 1000, z: -12 }), "moving");
     assert.equal(cause({ x: 2, y: 400, z: 54 }), "cover");
     assert.equal(cause({ x: 600, y: 1000, z: -12 }), undefined);
-    const still = { speed: 0, isScoped: false, isAirborne: false };
-    assert.deepEqual([still, { ...still, speed: 60 }, { ...still, speed: 60, isScoped: true }, { ...still, speed: 215 }, { ...still, isAirborne: true }].map(isUnsteady), [false, false, true, true, true]);
     // Runs saved before this cause existed have one number less.
     assert.equal(addMisses([[6, 0, 2, 0, 0, 0], [0, 0, 0, 0, 0, 0, 3]]).at(-1), 3);
 });
@@ -398,7 +457,7 @@ test("zen is a switch above the goal: it silences everything, ends no run and gi
     assert.deepEqual(applyButton(on, "zen"), timed);
     assert.deepEqual([sanitize({ goal: "zen" }).zen, sanitize({ goal: "zen" }).goal, sanitize({ goal: "time" }).zen], [true, "free", false]);
     const zen = on;
-    assert.deepEqual(feedback(zen), { hud: "off", points: "off", keys: "off", reminder: "off", hitsound: "off", impacts: "off", isCalm: true });
+    assert.deepEqual(feedback(zen), { hud: "off", points: "off", keys: "off", gauge: "off", reminder: "off", hitsound: "off", impacts: "off", isCalm: true });
     assert.equal(feedback(applyButton(zen, "zen")).keys, "on");
     for (const key of COSMETIC) if (CHOICES[key]) assert.equal(bestKey({ ...DEFAULTS, [key]: CHOICES[key].at(-1).id }), bestKey(DEFAULTS));
 });

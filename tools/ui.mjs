@@ -7,6 +7,7 @@ import { TINTS, HEX_KEYS } from "../src/tint.js";
 import { WEEKS, WEEKDAYS, SHADES } from "../src/activity.js";
 import { ACCENTS, ATMOSPHERE_ACCENTS } from "../src/accent.js";
 import { recentUpdates } from "../src/updates.js";
+import { PLACES, WIDGETS } from "../src/places.js";
 
 const RULES = { armor: "Armor", headshot: "Headshot only", noreload: "No reload" };
 const TABS = { training: "Training", arena: "Arena", loadout: "Loadout", progress: "Progress", calendar: "Calendar", display: "Display", updates: "Updates" };
@@ -38,6 +39,11 @@ const legend = `<Panel class="Legend"><Label text="Less" /><Panel class="Day" />
 const keyRow = (...ids) => `<Panel class="KeyRow">${KEYS.filter((k) => ids.includes(k.id)).map((k) => `<Panel id="key_${k.id}" class="Key Key_${k.id}"><Label text="${k.label}" /></Panel>`).join("")}</Panel>`;
 const sheet = (id, body) => `<Panel id="${id}" class="Sheet"><Panel class="Inner">${body}</Panel>`;
 
+/** Moves with its place on the screen. The panel inside keeps its own style until the player has chosen one. */
+const frame = (id, cls, body) => `<Panel id="frame_${id}" class="Frame Frame_${id}" hittest="false"><Panel id="${id}" class="Widget ${cls}" hittest="false">${body}</Panel></Panel>`;
+const cells = Array.from({ length: PLACES.rows }, (_, r) => `<Panel class="CellRow">${Array.from({ length: PLACES.columns }, (_, c) => `<Button id="cell__${c}__${r}" class="Cell" />`).join("")}</Panel>`).join("");
+const editor = `<Panel id="editor" class="Editor"><Panel class="Cells">${cells}</Panel><Panel class="EditorBar"><Label class="Hint" text="Pick one, then click where it should go" /><Panel class="Choices">${WIDGETS.map((w) => word(`pick__${w.id}`, w.label)).join("")}</Panel><Panel class="Choices">${word("editor_done", "Done")}${word("editor_reset", "Reset all")}</Panel></Panel></Panel>`;
+
 /** Generated from the option list, so the menu can never offer something the script does not understand. */
 export function layoutXml(updates = recentUpdates()) {
     const target = `${button("target__muchless", "-10", "Step")}${button("target__less", "-1", "Step")}<Panel class="Counter"><Label text="{s:target}" /></Panel>${button("target__more", "+1", "Step")}${button("target__muchmore", "+10", "Step")}`;
@@ -50,14 +56,13 @@ export function layoutXml(updates = recentUpdates()) {
 	</styles>
 	<Panel class="Root" hittest="false">
 	<Panel id="skin" class="Skin" hittest="false">
-		<Panel id="stats" class="Stats" hittest="false">
-			${stat("score", "Score")}${stat("clock", "Time")}${stat("kills", "Kills")}${stat("kpm", "Kills/min")}${stat("headshots", "Headshots", "%")}${stat("accuracy", "Accuracy", "%")}${stat("reaction", "Reaction")}${stat("streak", "Streak")}
-		</Panel>
-
-		<Panel id="points" class="Points" hittest="false"><Label class="PointsText" text="{s:points}" /></Panel>
-		<Panel id="banner" class="Banner" hittest="false"><Label text="{s:banner}" /></Panel>
-		<Panel id="reminder" class="Reminder" hittest="false"><Label text="USE (E): menu" /></Panel>
-		<Panel id="keys" class="Keys" hittest="false">${keyRow("w")}${keyRow("a", "s", "d")}${keyRow("duck", "walk", "jump")}${keyRow("fire", "aim")}</Panel>
+		${frame("stats", "Stats", `${stat("score", "Score")}${stat("clock", "Time")}${stat("kills", "Kills")}${stat("kpm", "Kills/min")}${stat("headshots", "Headshots", "%")}${stat("accuracy", "Accuracy", "%")}${stat("reaction", "Reaction")}${stat("streak", "Streak")}`)}
+		${frame("points", "Points", `<Label class="PointsText" text="{s:points}" />`)}
+		${frame("banner", "Banner", `<Label text="{s:banner}" />`)}
+		${frame("reminder", "Reminder", `<Label text="USE (E): menu" />`)}
+		${frame("keys", "Keys", `${keyRow("w")}${keyRow("a", "s", "d")}${keyRow("duck", "walk", "jump")}${keyRow("fire", "aim")}`)}
+		${frame("gauge", "Gauge", `<Label class="GaugeValue" text="{s:gauge}" /><Label class="GaugeUnit" text="u/s" />`)}
+		${editor}
 
 		${sheet("menu", `
 				<Panel class="Top">
@@ -109,9 +114,11 @@ export function layoutXml(updates = recentUpdates()) {
                         row("Statistics", words("hud"), { cls: "Calms" }),
                         row("Points per kill", words("points"), { cls: "Calms" }),
                         row("Pressed keys", words("keys"), { cls: "Calms" }),
+                        row("Your speed", words("gauge"), { cls: "Calms" }),
                         row("Menu reminder", words("reminder"), { cls: "Calms" }),
                         row("Hit sound", words("hitsound"), { cls: "Calms" }),
                         row("Bullet marks", words("impacts"), { cls: "Calms" }),
+                        row("Positions", word("editor_open", "Move things on the screen")),
                         heading("Menu color", "Atmosphere changes with the arena, the others are the HUD colors of the game"),
                         `<Panel class="Swatches Accents">${ACCENTS.map((a) => swatch(`set__accent__${a.id}`, a.label, `Ac_${a.id}`)).join("")}</Panel>`)}
 					${updates.length ? page("updates", ...updates.map((u) => heading(u.title, u.date) + u.notes.map((n) => `<Label class="Note" text="${n}" />`).join(""))) : ""}

@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { serialize } from "./vmap/dmx.mjs";
 import { bundle } from "./bundle.mjs";
 import { accentCss, layoutXml } from "./ui.mjs";
+import { placesCss } from "../src/places.js";
 import { buildArena, mapName, THEMES } from "./vmap/arena.mjs";
 import { ATMOSPHERES } from "../src/settings.js";
 import { changeNote, UPDATES } from "../src/updates.js";
@@ -78,8 +79,8 @@ function sync(isRelease) {
     writePostprocess();
     for (const f of [SCRIPT, LAYOUT]) fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.writeFileSync(LAYOUT, layoutXml());
-    // In front, so that the hand-written rules win where both apply.
-    fs.writeFileSync(STYLE, accentCss() + fs.readFileSync(STYLE, "utf8"));
+    // The accents go in front, so that the hand-written rules win where both apply. The places have to win themselves.
+    fs.writeFileSync(STYLE, accentCss() + fs.readFileSync(STYLE, "utf8") + placesCss());
     const script = bundle(`${ROOT}/src/main.js`), marker = "const IS_RELEASE = false";
     if (!script.includes(marker)) throw new Error(`release.js no longer contains "${marker}"`);
     fs.writeFileSync(SCRIPT, isRelease ? script.replace(marker, "const IS_RELEASE = true") : script);

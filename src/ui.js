@@ -4,6 +4,8 @@ import { formatTime } from "./stats.js";
 import { chart, averageRuns, CHART_STEPS } from "./history.js";
 import { addMisses, explainMisses } from "./misses.js";
 import { KEYS } from "./keys.js";
+import { PACES } from "./speed.js";
+import { WIDGETS, placeClasses } from "./places.js";
 import { DRILLS } from "./warmup.js";
 import { TINTS, showHex } from "./tint.js";
 import { ACCENT_CLASSES, accentClass } from "./accent.js";
@@ -36,6 +38,15 @@ function setText(slot, panel, name, value) {
     hud().SetDialogVariableStringForPlayer(slot, panel, name, text);
 }
 
+/** For panels that have one class out of many: only the old and the new one are sent. */
+function swapClass(slot, panel, kind, name) {
+    const key = `${slot}/${panel}#${kind}`, previous = shown.get(key);
+    if (!hud() || previous === name) return;
+    if (previous) setClass(slot, panel, previous, false);
+    if (name) setClass(slot, panel, name, true);
+    shown.set(key, name);
+}
+
 /** Shade each calendar cell has on screen. Kept apart from `shown`: hundreds of cells that never change should not cost a message each. */
 let cells, markedCell;
 /** Day in the first cell. Kept from drawing until the click, so a click after midnight still means the day it shows. */
@@ -57,9 +68,25 @@ export function forgetScreen(slot) {
     forgetCalendar();
 }
 
+/** Closing the menu also ends the placing, which only borrows its screen. */
 export function showMenu(slot, open) {
     setClass(slot, "menu", "Open", open);
+    showEditor(slot, false);
+}
+
+/** While panels are being placed the menu stays open underneath, so the game keeps waiting and the mouse stays free. */
+export function showEditor(slot, open) {
+    setClass(slot, "skin", "Editing", open);
+    for (const { id, sample } of open ? WIDGETS : []) if (sample) setText(slot, id, id, sample);
     updateCapture(slot);
+}
+export const isEditing = (slot) => shown.get(`${slot}/skin.Editing`) === true;
+
+export function drawPicked(slot, picked) {
+    for (const { id } of WIDGETS) {
+        setClass(slot, `frame_${id}`, "Picked", id === picked);
+        setClass(slot, `pick__${id}`, "Selected", id === picked);
+    }
 }
 
 export function showPage(slot, page) {
@@ -79,7 +106,7 @@ export const isResultsOpen = (slot) => shown.get(`${slot}/results.Open`) === tru
 
 function updateCapture(slot) {
     const wanted = isMenuOpen(slot) || isResultsOpen(slot);
-    for (const panel of ["stats", "keys", "points", "banner", "reminder"]) setClass(slot, panel, "Covered", wanted);
+    for (const { id } of WIDGETS) setClass(slot, id, "Covered", wanted && !isEditing(slot));
     if (hud() && hud().IsInputCaptureEnabled(slot) !== wanted) hud().SetInputCaptureEnabled(slot, wanted);
 }
 
@@ -109,12 +136,19 @@ export function drawSettings(slot, settings) {
     setClass(slot, "tints", "Unused", settings.atmosphere !== "mono");
     for (const t of TINTS) setClass(slot, `tint__${t.id}`, "Selected", settings.tint === t.hex);
     drawHex(slot, settings.tint);
+    for (const { id } of WIDGETS) {
+        const place = settings.places[id], [column, line] = place ? placeClasses(id, place) : [];
+        setClass(slot, `frame_${id}`, "Placed", place !== undefined);
+        swapClass(slot, `frame_${id}`, "column", column);
+        swapClass(slot, `frame_${id}`, "line", line);
+    }
     const visible = feedback(settings);
     setClass(slot, "skin", "ZenOn", visible.isCalm);
     setClass(slot, "stats", "Minimal", visible.hud === "minimal");
     setClass(slot, "stats", "Hidden", visible.hud === "off");
     setClass(slot, "points", "Off", visible.points === "off");
     setClass(slot, "keys", "Off", visible.keys === "off");
+    setClass(slot, "gauge", "Off", visible.gauge === "off");
     setClass(slot, "reminder", "Off", visible.reminder === "off");
 }
 
@@ -152,6 +186,12 @@ export function updateNotes(slot, now) {
 
 export function drawKeys(slot, pawn) {
     for (const { id, input } of KEYS) setClass(slot, `key_${id}`, "Down", pawn.IsInputPressed(CSInputs[input]));
+}
+
+/** Without a pace the number stays white: a knife is never inaccurate. */
+export function drawGauge(slot, speed, pace) {
+    setText(slot, "gauge", "gauge", Math.round(speed));
+    for (const name of PACES) setClass(slot, "gauge", name, name === pace);
 }
 
 function drawMisses(slot, panel, misses) {

@@ -4,6 +4,19 @@
  */
 export const UPDATES = [
     {
+        title: "Speed display, movable screen and calmer bots",
+        date: "28 Dec 2026",
+        notes: [
+            "New display: your speed, green while the gun is accurate, yellow when walking, red above",
+            "Everything on the screen can be moved, see Positions on the Display page",
+            "Crouching bots no longer tremble, they get down and up like a player",
+            "Bots pick up speed like a player, so their turns can be read",
+            "Still bots stand anywhere in the court, not only close to you",
+            "The miss analysis knows the speed of every weapon, also when scoped",
+            "Fixed: after lowering the number of bots, raising it again did not bring them back",
+        ],
+    },
+    {
         title: "Crouching and still bots, movements to combine",
         date: "26 Dec 2026",
         notes: [

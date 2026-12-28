@@ -9,8 +9,6 @@ export const CAUSES = [
     { id: "moving", label: "Moving", tip: "You shoot while you are still moving. Stop first, then shoot." },
 ];
 const MIN_MISSES = 5;
-/** Rifles get inaccurate above roughly a third of their running speed. The API does not tell the speed of a weapon; a scope halves it at least. */
-const STEADY = 75, STEADY_SCOPED = 35;
 /** Half the width and height of what has to be hit, in units. */
 const BODY_HALF = 10, HEAD_HALF = 5, HEAD_RADIUS = 6;
 /** A bullet that passes a bot further away than this share of the distance (about 11 degrees) was not meant for it. */
@@ -58,8 +56,6 @@ export function classifyMiss({ eye, impact, targets, headOnly, isMoving = false 
     if (best.gap === best.below) return "low";
     return sideMiss(best);
 }
-
-export const isUnsteady = ({ speed, isScoped, isAirborne }) => isAirborne || speed > (isScoped ? STEADY_SCOPED : STEADY);
 
 export const noMisses = () => CAUSES.map(() => 0);
 export const countMiss = (misses, cause) => misses[CAUSES.findIndex((c) => c.id === cause)]++;

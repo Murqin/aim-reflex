@@ -4,25 +4,26 @@ import { TINTS, isHex } from "./tint.js";
 import { formatTime } from "./stats.js";
 import { ACCENTS } from "./accent.js";
 import { UPDATES } from "./updates.js";
+import { sanitizePlaces } from "./places.js";
 
 // Single definition of every option. The menu markup is generated from it and the script validates against it.
 
-/** `isMobile` marks weapons that are meant to be fired on the run. */
+/** `speed` is m_flMaxSpeed in scripts/weapons.vdata of the game, which scripts cannot read. `isMobile` marks weapons that are meant to be fired on the run. */
 export const WEAPONS = [
-    { id: "ak47", label: "AK-47", icon: "ak47", item: "weapon_ak47" },
-    { id: "m4a1s", label: "M4A1-S", icon: "m4a1_silencer", item: "weapon_m4a1_silencer" },
-    { id: "m4a4", label: "M4A4", icon: "m4a1", item: "weapon_m4a1" },
-    { id: "awp", label: "AWP", icon: "awp", item: "weapon_awp" },
-    { id: "ssg08", label: "SSG 08", icon: "ssg08", item: "weapon_ssg08" },
-    { id: "galil", label: "Galil AR", icon: "galilar", item: "weapon_galilar" },
-    { id: "famas", label: "FAMAS", icon: "famas", item: "weapon_famas" },
-    { id: "deagle", label: "Desert Eagle", icon: "deagle", item: "weapon_deagle" },
-    { id: "p2000", label: "P2000", icon: "hkp2000", item: "weapon_hkp2000" },
-    { id: "usps", label: "USP-S", icon: "usp_silencer", item: "weapon_usp_silencer" },
-    { id: "glock", label: "Glock-18", icon: "glock", item: "weapon_glock" },
-    { id: "p250", label: "P250", icon: "p250", item: "weapon_p250" },
-    { id: "mp9", label: "MP9", icon: "mp9", item: "weapon_mp9", isMobile: true },
-    { id: "mac10", label: "MAC-10", icon: "mac10", item: "weapon_mac10", isMobile: true },
+    { id: "ak47", label: "AK-47", icon: "ak47", item: "weapon_ak47", speed: 215 },
+    { id: "m4a1s", label: "M4A1-S", icon: "m4a1_silencer", item: "weapon_m4a1_silencer", speed: 225 },
+    { id: "m4a4", label: "M4A4", icon: "m4a1", item: "weapon_m4a1", speed: 225 },
+    { id: "awp", label: "AWP", icon: "awp", item: "weapon_awp", speed: 200, scopedSpeed: 100 },
+    { id: "ssg08", label: "SSG 08", icon: "ssg08", item: "weapon_ssg08", speed: 230 },
+    { id: "galil", label: "Galil AR", icon: "galilar", item: "weapon_galilar", speed: 215 },
+    { id: "famas", label: "FAMAS", icon: "famas", item: "weapon_famas", speed: 220 },
+    { id: "deagle", label: "Desert Eagle", icon: "deagle", item: "weapon_deagle", speed: 230 },
+    { id: "p2000", label: "P2000", icon: "hkp2000", item: "weapon_hkp2000", speed: 240 },
+    { id: "usps", label: "USP-S", icon: "usp_silencer", item: "weapon_usp_silencer", speed: 240 },
+    { id: "glock", label: "Glock-18", icon: "glock", item: "weapon_glock", speed: 240 },
+    { id: "p250", label: "P250", icon: "p250", item: "weapon_p250", speed: 240 },
+    { id: "mp9", label: "MP9", icon: "mp9", item: "weapon_mp9", speed: 240, isMobile: true },
+    { id: "mac10", label: "MAC-10", icon: "mac10", item: "weapon_mac10", speed: 240, isMobile: true },
 ];
 
 /** `definition` is the item number in items_game.txt. "own" has none: it stays the knife from the loadout of the player. */
@@ -127,6 +128,10 @@ export const CHOICES = {
         { id: "on", label: "On" },
         { id: "off", label: "Off" },
     ],
+    gauge: [
+        { id: "on", label: "On" },
+        { id: "off", label: "Off" },
+    ],
     reminder: [
         { id: "on", label: "On" },
         { id: "off", label: "Off" },
@@ -167,9 +172,11 @@ export const BOTS = { min: 1, max: 10 };
 export const GRID_TARGETS = { min: 1, max: 6 };
 
 export const DEFAULTS = {
-    atmosphere: "day", weapon: "ak47", knife: "own", tint: "8E939A", movement: MIXED, speed: "normal", protection: "off", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full", hitsound: "on", points: "on", keys: "off", reminder: "on", impacts: "off", team: "ct", look: "agents", accent: "auto", zen: false,
+    atmosphere: "day", weapon: "ak47", knife: "own", tint: "8E939A", movement: MIXED, speed: "normal", protection: "off", sector: "front", platform: "raised", covers: "static", goal: "free", hud: "full", hitsound: "on", points: "on", keys: "off", gauge: "off", reminder: "on", impacts: "off", team: "ct", look: "agents", accent: "auto", zen: false,
     armor: true, headshot: false, noreload: false, bots: 6, seconds: 60, kills: 100, drill: 45, drills: 4,
     grid: "g3", ball: "normal", gridTargets: 3, gridSeconds: 60,
+    /** Panels the player has moved, see places.js. The others are not listed. */
+    places: {},
 };
 
 export const knife = (settings) => KNIVES.find((k) => k.id === settings.knife);
@@ -207,6 +214,7 @@ export function sanitize(raw) {
     out.movement = movement.length ? movement : DEFAULTS.movement;
     if (KNIVES.some((k) => k.id === raw?.knife)) out.knife = raw.knife;
     if (isHex(raw?.tint)) out.tint = raw.tint;
+    out.places = sanitizePlaces(raw?.places);
     for (const key of TOGGLES) if (typeof raw?.[key] === "boolean") out[key] = raw[key];
     // Zen used to be one of the goals.
     out.zen = raw?.zen === true || raw?.goal === "zen";
@@ -243,10 +251,10 @@ export function applyButton(settings, buttonId) {
 }
 
 /** Options that only change how things look; switching them must not restart a run. */
-export const COSMETIC = ["atmosphere", "tint", "hud", "knife", "hitsound", "points", "keys", "reminder", "impacts", "look", "accent"];
+export const COSMETIC = ["atmosphere", "tint", "hud", "knife", "hitsound", "points", "keys", "gauge", "reminder", "places", "impacts", "look", "accent"];
 
 /** What may be shown and heard right now. Zen silences everything without forgetting what was chosen for the other goals. */
-export const feedback = (s) => (s.zen ? { hud: "off", points: "off", keys: "off", reminder: "off", hitsound: "off", impacts: "off", isCalm: true } : { hud: s.hud, points: s.points, keys: s.keys, reminder: s.reminder, hitsound: s.hitsound, impacts: s.impacts, isCalm: false });
+export const feedback = (s) => (s.zen ? { hud: "off", points: "off", keys: "off", gauge: "off", reminder: "off", hitsound: "off", impacts: "off", isCalm: true } : { hud: s.hud, points: s.points, keys: s.keys, gauge: s.gauge, reminder: s.reminder, hitsound: s.hitsound, impacts: s.impacts, isCalm: false });
 
 /** Personal bests are only comparable between runs with the same difficulty. */
 export const bestKey = (s) => {

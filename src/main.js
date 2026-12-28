@@ -3,10 +3,12 @@ import { PLATFORM } from "./layout.js";
 import { sanitize, applyButton, bestKey, choice, knife, feedback, limits, goalOf, goalTitle, isGrid, COSMETIC, ATMOSPHERES, PAGES } from "./settings.js";
 import { createStats, recordShot, settleShot, recordHit, recordKill, recordReaction, breakStreak, summarize, formatTime } from "./stats.js";
 import { killPoints, applyPoints, penalizeEscape, chargeShot, refundShot } from "./score.js";
-import { botControllers, setBotCount, setBotTeam, castBots, updateBots, settleStances, redeployBots, onBotKilled, isUntouchable, forgetBot, botPositions, liveTargets } from "./bots.js";
+import { botControllers, seatBots, castBots, updateBots, redeployBots, onBotKilled, isUntouchable, forgetBot, botPositions, liveTargets } from "./bots.js";
 import { updateSight, takeExposure, isSighted } from "./sight.js";
 import { addRun } from "./history.js";
-import { classifyMiss, isUnsteady } from "./misses.js";
+import { classifyMiss } from "./misses.js";
+import { isUnsteady, paceOf, topSpeed } from "./speed.js";
+import { WIDGETS, placeOf } from "./places.js";
 import { stageOf, stageAt, stageTimeLeft } from "./warmup.js";
 import { paintScene } from "./scene.js";
 import { typeHex, isHex, hexFromChat } from "./tint.js";
@@ -17,14 +19,16 @@ import { clearGrid, keepGrid, paintGrid, shootGrid, gridPositions } from "./targ
 import { setPlatform, standingHeight, lowestHeight } from "./platform.js";
 import { updateEdge } from "./edge.js";
 import { setCovers, updateCovers } from "./covers.js";
-import { isLayout, forgetScreen, showMenu, showPage, showResults, isMenuOpen, isResultsOpen, drawSettings, drawStats, drawResults, drawHistory, showPoints, showBanner, updateNotes, drawKeys, drawStages, drawHex, drawCalendar, drawDay } from "./ui.js";
+import { isLayout, forgetScreen, showMenu, showPage, showResults, isMenuOpen, isResultsOpen, drawSettings, drawStats, drawResults, drawHistory, showPoints, showBanner, updateNotes, drawKeys, drawStages, drawHex, drawCalendar, drawDay, drawGauge, drawPicked, showEditor, isEditing } from "./ui.js";
 
 // mp_timelimit must stay as the game mode sets it: with 0 the freeze time of Custom never ends and nobody can shoot.
 const SERVER_RULES = {
     mp_ignore_round_win_conditions: 1, mp_freezetime: 0, mp_team_intro_time: 0, mp_roundtime: 60, mp_autoteambalance: 0, mp_limitteams: 0,
     mp_autokick: 0, mp_solid_teammates: 0, mp_death_drop_gun: 0, mp_death_drop_grenade: 0, mp_buytime: 0, mp_playercashawards: 0,
     mp_teamcashawards: 0, mp_maxmoney: 0, mp_startmoney: 0, mp_warmup_pausetimer: 0, bot_quota_mode: "normal",
-    bot_join_after_player: 0, bot_chatter: "off", bot_stop: 1, bot_allow_grenades: 0, sv_disable_radar: 1,
+    bot_join_after_player: 0, bot_chatter: "off", bot_allow_grenades: 0, sv_disable_radar: 1,
+    // A pistol is the signal to crouch, see bots.js, so nobody may start out with one.
+    mp_t_default_secondary: '""', mp_ct_default_secondary: '""',
     // Some game modes protect whoever respawns for up to ten seconds; here only the setting decides.
     mp_respawn_immunitytime: -1,
 };
@@ -48,6 +52,8 @@ let typedHex = "";
 /** Play that is not in the calendar yet. Saving writes to the disk, so it is collected first. */
 let unsaved = { seconds: 0, kills: 0 }, lastActionAt = -Infinity;
 const PAUSE = 20, SAVE_EVERY = 60;
+/** Panel that the next click in the editor moves. */
+let picked = WIDGETS[0].id;
 /** Keys of the secret code entered so far, and the goal to go back to when it is entered again. */
 let codeProgress = 0, goalBefore = "free";
 /** The arena trains one person; anyone else who joins shares the platform but not the statistics. */
@@ -85,8 +91,10 @@ function leaveGunGame() {
 }
 
 function applyServerRules() {
-    // bot_stop is a cheat convar; without it the bots would follow their own AI instead of the script.
     Console.SetConvar("sv_cheats", true);
+    // This tree replaces the AI of the game, so the bots leave everything but their stance to the script. They read it when they join.
+    Console.SetConvar("mp_bot_ai_bt", "scripts/ai/aim_reflex.kv3");
+    Console.SetConvar("bot_stop", "0");
     for (const [name, value] of Object.entries(SERVER_RULES)) Console.ServerCommand(`${name} ${value}`);
     Console.ServerCommand("mp_warmup_end");
 }
@@ -154,15 +162,28 @@ function refreshKnife(pawn) {
     if (active && active !== drawnKnife && active === pawn.FindWeaponBySlot(CSGearSlot.KNIFE)) swapKnife();
 }
 
+/** How fast the player moves, and how fast the gun allows. */
+function motionOf(pawn) {
+    const { x, y } = pawn.GetAbsVelocity();
+    return { speed: Math.hypot(x, y), top: topSpeed(choice(settings, "weapon"), pawn.IsScoped()), isAirborne: !pawn.GetGroundEntity() };
+}
+
+function drawSpeed(pawn) {
+    if (feedback(settings).gauge === "off" && !isEditing(slot())) return;
+    const motion = motionOf(pawn), hasKnife = pawn.GetActiveWeapon() === pawn.FindWeaponBySlot(CSGearSlot.KNIFE);
+    drawGauge(slot(), motion.speed, hasKnife ? undefined : paceOf(motion));
+}
+
 function placeOnPlatform(pawn) {
     pawn.Teleport({ position: { x: 0, y: 0, z: standingHeight(Instance.GetGameTime()) + 2 }, angles: { pitch: 0, yaw: 90, roll: 0 }, velocity: { x: 0, y: 0, z: 0 } });
 }
 
+const botCount = () => (isGrid(settings) ? 0 : settings.bots);
+
 function applySettings() {
     Console.ServerCommand(`sv_infinite_ammo ${settings.noreload ? 1 : 2}`);
     Console.ServerCommand(`mp_damage_headshot_only ${settings.headshot ? 1 : 0}`);
-    setBotTeam(settings);
-    setBotCount(isGrid(settings) ? 0 : settings.bots);
+    seatBots(settings, botCount());
 }
 
 /** The marks belong to the engine and stay visible on every wall, also in Mono where bullets leave no hole. */
@@ -299,6 +320,7 @@ function think() {
         if (!pawn.IsNoclipping() && (Math.hypot(p.x, p.y) > PLATFORM.radius + 20 || p.z < lowestHeight(now) - 24)) placeOnPlatform(pawn);
         updateEdge(p, standingHeight(now), pawn.IsNoclipping() || feedback(settings).isCalm);
         drawKeys(slot(), pawn);
+        drawSpeed(pawn);
         refreshKnife(pawn);
         if (pawn.WasInputJustPressed(CSInputs.USE) && !isResultsOpen(slot())) toggleMenu(!isMenuOpen(slot()));
     }
@@ -308,7 +330,6 @@ function think() {
         nextSilence = now + SILENCE_EVERY;
         stopMusic();
     }
-    settleStances();
     trackPlay(now, dt);
     if (isMenuOpen(slot())) return;
     if (pawn?.IsAlive() && !isResultsOpen(slot())) watchCode(pawn);
@@ -374,11 +395,26 @@ function changeSettings(next) {
     if (previous.team !== next.team) {
         trainee?.JoinTeam(ownTeam());
         // A side seats ten, so with ten bots the last one only fits in once the player has left.
-        setBotTeam(settings);
+        seatBots(settings, botCount());
     }
     if (previous.covers !== next.covers || previous.platform !== next.platform || isGrid(previous) !== isGrid(next)) moveArena();
     startRun();
     drawProgress();
+}
+
+/** Buttons of the screen on which the panels are placed. Returns whether it was one of them. */
+function pressEditor(buttonId) {
+    const place = placeOf(buttonId), target = WIDGETS.find((w) => buttonId === `pick__${w.id}`);
+    if (target) picked = target.id;
+    else if (place) changeSettings({ ...settings, places: { ...settings.places, [picked]: place } });
+    else if (buttonId === "editor_reset") changeSettings({ ...settings, places: {} });
+    else if (buttonId === "editor_open") {
+        drawStats(slot(), summarize(stats, runTime), clock());
+        showEditor(slot(), true);
+    } else if (buttonId === "editor_done") showEditor(slot(), false);
+    else return false;
+    drawPicked(slot(), picked);
+    return true;
 }
 
 function pressHexKey(key) {
@@ -506,8 +542,7 @@ Instance.OnBulletImpact(({ weapon, position }) => {
     stats.impactSeen = true;
     if (isGrid(settings)) return shootTarget(pawn.GetEyePosition(), position);
     const targets = [...liveTargets()].map(([s, bot]) => ({ head: bot.GetEyePosition(), feet: bot.GetAbsOrigin(), velocity: bot.GetAbsVelocity(), isHidden: !isSighted(s) }));
-    const { x, y } = pawn.GetAbsVelocity();
-    const isMoving = !choice(settings, "weapon").isMobile && isUnsteady({ speed: Math.hypot(x, y), isScoped: pawn.IsScoped(), isAirborne: !pawn.GetGroundEntity() });
+    const isMoving = !choice(settings, "weapon").isMobile && isUnsteady(motionOf(pawn));
     stats.missCause = classifyMiss({ eye: pawn.GetEyePosition(), impact: position, targets, headOnly: settings.headshot, isMoving });
 });
 
@@ -516,6 +551,7 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
     if (buttonId.startsWith("tab__")) return showPage(slot(), buttonId.slice(5));
     if (buttonId.startsWith("day__")) return drawDay(slot(), activity, Number(buttonId.slice(5)));
     if (buttonId.startsWith("hex__")) return pressHexKey(buttonId.slice(5));
+    if (pressEditor(buttonId)) return;
     if (buttonId === "menu_close") return toggleMenu(false);
     if (buttonId === "menu_start" || buttonId === "results_again") {
         toggleMenu(false);
@@ -548,6 +584,7 @@ Console.RegisterCheatCommand("arena_click", (args) => {
     else if (args.trim().startsWith("hex__")) pressHexKey(args.trim().slice(5));
     else if (args.trim().startsWith("day__")) drawDay(slot(), activity, Number(args.trim().slice(5)));
     else if (args.trim().startsWith("tab__")) showPage(slot(), args.trim().slice(5));
+    else if (pressEditor(args.trim())) return;
     else if (args.trim() === "grid") toggleGrid();
     else if (args.trim() === "menu") toggleMenu(!isMenuOpen(slot()));
     else if (args.trim() === "start") { toggleMenu(false); startRun(); }

@@ -18,6 +18,9 @@ export const BREACH_GAP = 2;
 /** Half-width of the square drawn on the floor. A rushing bot that crosses it turns orange: the last chance to shoot it. */
 export const WARNING_LINE = 364;
 
+/** Where the wooden bench around a planter starts, or the stone lantern in front of it on Sakura. */
+export const PLANTER_RIM = 540;
+
 export const COVER = { width: 112, depth: 32, height: 84 };
 export const COLUMN_X = [-640, -384, -128, 128, 384, 640];
 export const COLUMN_Y = 920;

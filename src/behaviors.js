@@ -1,4 +1,4 @@
-import { BAYS, COLUMNS, COVER, COVERS, GATES, BREACH_GAP, WARNING_LINE, rimGap } from "./layout.js";
+import { BAYS, COLUMNS, COURT, COVER, COVERS, GATES, BREACH_GAP, HULL, PLANTER, PLANTER_RIM, WARNING_LINE, rimGap } from "./layout.js";
 
 const between = (a, b) => a + Math.random() * (b - a);
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
@@ -13,9 +13,9 @@ const sideways = (p) => {
 const nearest = (list, p) => list.reduce((best, q) => (distance(q, p) < distance(best, p) ? q : best));
 
 /*
- * A behaviour is { spawn, step }. `step(position, now)` returns the point to walk to, or
+ * A behaviour is { spawn, step }. `step(position, now, isLow)` returns the point to walk to, or
  * { stop: true } to stand still, or { breached: true } once the bot has reached the player.
- * `duck` on any of them makes the bot crouch, `inPlace` says that it has arrived where it is going to dodge.
+ * `duck` on any of them makes the bot crouch as soon as it can, and `isLow` tells when it does. `inPlace` says that it has arrived where it is going to dodge.
  * `danger` (0 to 1) on a point tells how close the bot is to getting away.
  * To add a new movement mode, add a factory here and an entry in settings.js.
  */
@@ -68,28 +68,61 @@ function strafe(world) {
 /** Strafes, but drops into a crouch and gets up again, so the head never stays at one height. */
 function crouch(world) {
     const legs = strafe(world);
-    let isLow = false, until = 0;
+    let isDown = false, until;
     return {
         spawn: legs.spawn,
-        step(position, now) {
+        step(position, now, isLow) {
             const goal = legs.step(position, now);
             if (!goal.inPlace) return goal;
-            // Getting down takes the engine about a quarter of a second, so anything shorter would only be a twitch.
+            until ??= now + between(0, 0.8);
+            if (isDown && until === Infinity && isLow) until = now + between(0.8, 1.6);
             if (now >= until) {
-                isLow = !isLow;
-                until = now + (isLow ? between(0.7, 1.3) : between(0.5, 1.3));
+                isDown = !isDown;
+                // It can take a while until the engine lets it crouch, so the time only starts once it does.
+                until = isDown ? Infinity : now + between(0.7, 1.6);
             }
-            return { ...goal, duck: isLow };
+            return { ...goal, duck: isDown };
         },
     };
 }
 
-/** Stands where it appears until it is shot. In front of the covers the floor is free all around the platform. */
+/** What stands on the court, as boxes. The planters are tall enough to hide a bot, and so is a cover while it is raised. */
+const PLANTER_BOXES = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([sx, sy]) => {
+    const middle = (PLANTER_RIM + PLANTER.outer) / 2, half = (PLANTER.outer - PLANTER_RIM) / 2;
+    return { x: sx * middle, y: sy * middle, halfX: half, halfY: half };
+});
+const COVER_BOXES = COVERS.map(({ name, x, y, side }) => ({ name, x, y, halfX: (side % 2 ? COVER.depth : COVER.width) / 2, halfY: (side % 2 ? COVER.width : COVER.depth) / 2 }));
+
+/** Whether a body on its straight way from the middle of the platform to `p` would touch the box. With `p` inside the box it always does. */
+function isBehind(p, { x, y, halfX, halfY }) {
+    let from = 0, to = 1;
+    for (const [end, middle, half] of [[p.x, x, halfX + HULL], [p.y, y, halfY + HULL]]) {
+        if (Math.abs(end) < 0.001) {
+            if (Math.abs(middle) >= half) return false;
+            continue;
+        }
+        const a = (middle - half) / end, b = (middle + half) / end;
+        from = Math.max(from, Math.min(a, b));
+        to = Math.min(to, Math.max(a, b));
+    }
+    return from <= to;
+}
+const isInside = (p, { x, y, halfX, halfY }) => Math.abs(p.x - x) < halfX + HULL && Math.abs(p.y - y) < halfY + HULL;
+
+/** Closer than this a bot that does not move is no challenge, and it would stand in front of all the others. */
+const STILL_GAP = 120;
+/** Up to the columns, which begin right behind the edge of the court. */
+const STILL_REACH = COURT - HULL - 4;
+
+/** Stands where it appears until it is shot, anywhere on the open floor. Never where it could not be seen, because it would stay there for good. */
 function still(world) {
     let spot;
-    for (let tries = 0; tries < 60 && (!spot || world.isTaken(spot)); tries++) {
-        const angle = Math.random() * 2 * Math.PI, r = between(270, 520), p = { x: Math.cos(angle) * r, y: Math.sin(angle) * r };
-        if (inSector(p, world.sector)) spot = p;
+    for (let tries = 0; tries < 200 && (!spot || world.isTaken(spot)); tries++) {
+        const p = { x: between(-STILL_REACH, STILL_REACH), y: between(-STILL_REACH, STILL_REACH) };
+        if (rimGap(p) < STILL_GAP || !inSector(p, world.sector) || PLANTER_BOXES.some((box) => isBehind(p, box))) continue;
+        // A lowered cover can come up again, so nobody may stand on top of it either.
+        if (COVER_BOXES.some((box) => (world.isRaised(box.name) ? isBehind(p, box) : isInside(p, box)))) continue;
+        spot = p;
     }
     spot ??= { x: 0, y: 400 };
     return { spawn: spot, spot, step: () => ({ stop: true }) };

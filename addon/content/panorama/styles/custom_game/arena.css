@@ -909,6 +909,54 @@ Button.Day.Selected {
     opacity: 0;
 }
 
+/* Right above the pressed keys */
+
+.Gauge {
+    horizontal-align: center;
+    vertical-align: bottom;
+    margin-bottom: 306px;
+    padding: 5px 12px 1px 8px;
+    flow-children: right;
+    background-color: #0c0b0ab4;
+}
+
+.Gauge.Off,
+.Gauge.Covered {
+    visibility: collapse;
+}
+
+.HUD_SCOREBOARD_VISIBLE .Gauge {
+    opacity: 0;
+}
+
+/* Fixed, so the box does not breathe with every digit */
+
+.GaugeValue {
+    width: 58px;
+    text-align: right;
+    font-size: 30px;
+    font-weight: bold;
+}
+
+.GaugeUnit {
+    margin: 0px 0px 5px 7px;
+    vertical-align: bottom;
+    font-size: 16px;
+    color: #a8a298;
+}
+
+.Gauge.Steady .GaugeValue {
+    color: #6fdc7f;
+}
+
+.Gauge.Drifting .GaugeValue {
+    color: #ffd24a;
+}
+
+.Gauge.Running .GaugeValue {
+    color: #ff6a5c;
+}
+
 .KeyRow {
     horizontal-align: center;
     flow-children: right;
@@ -943,4 +991,107 @@ Button.Day.Selected {
 .Key_fire Label,
 .Key_aim Label {
     font-size: 15px;
+}
+
+/* Moving the panels. The rules for the places themselves come from placesCss() in src/places.js */
+
+.Frame {
+    width: 100%;
+    height: 100%;
+}
+
+.Placed .Widget {
+    margin: 0px;
+    horizontal-align: center;
+    vertical-align: center;
+}
+
+/* For panels that would be cut off in the middle of their place */
+
+.AtLeft .Widget {
+    horizontal-align: left;
+    margin-left: 12px;
+}
+
+.AtRight .Widget {
+    horizontal-align: right;
+    margin-right: 12px;
+}
+
+.AtTop .Widget {
+    vertical-align: top;
+    margin-top: 12px;
+}
+
+.AtBottom .Widget {
+    vertical-align: bottom;
+    margin-bottom: 12px;
+}
+
+.Editor {
+    width: 100%;
+    height: 100%;
+    visibility: collapse;
+}
+
+.Editing .Editor {
+    visibility: visible;
+}
+
+.Editing .Sheet {
+    visibility: collapse;
+}
+
+/* Everything is in sight while it is being placed, also what is switched off */
+
+.Editing .Widget {
+    visibility: visible;
+    opacity: 1;
+    transform: translateY( 0px );
+    border: 2px solid #ffffff50;
+}
+
+.Editing .Picked .Widget {
+    border: 2px solid #ffffff;
+}
+
+.Cells {
+    width: 100%;
+    height: 100%;
+    flow-children: down;
+}
+
+.CellRow {
+    width: 100%;
+    height: fill-parent-flow( 1 );
+    flow-children: right;
+}
+
+.Cell {
+    width: fill-parent-flow( 1 );
+    height: 100%;
+    border: 1px solid #ffffff14;
+}
+
+.Cell:hover {
+    background-color: #ffffff30;
+}
+
+/* Above the crosshair, because the room below it is a likely place for the speed */
+
+.EditorBar {
+    horizontal-align: center;
+    vertical-align: center;
+    margin-bottom: 230px;
+    padding: 14px 20px 10px 20px;
+    flow-children: down;
+    background-color: #1e1e1d;
+}
+
+.EditorBar .Hint {
+    margin: 0px 0px 6px 13px;
+}
+
+.EditorBar .Choices {
+    height: 46px;
 }

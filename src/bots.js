@@ -1,10 +1,10 @@
-import { Instance, Console, CSPlayerPawn } from "cs_script/point_script";
+import { Instance, Console, CSGearSlot, CSPlayerPawn } from "cs_script/point_script";
 import { createBehavior } from "./behaviors.js";
 import { isRaised } from "./covers.js";
 import { CHOICES, choice, feedback } from "./settings.js";
 import { castAgents, nextLook } from "./looks.js";
+import { walk } from "./motion.js";
 
-const ACCELERATION = 2200;
 const RESPAWN_DELAY = 0.45;
 const VANISH_TIME = 0.4;
 const WARNING_COLOR = { r: 255, g: 138, b: 43 };
@@ -18,20 +18,26 @@ const CROUCH_PACE = 0.34;
 const SPOT_SIZE = 90;
 const BOT_WEAPON = "weapon_ak47";
 
-/** @type {Map<number, { behavior: any, velocity: {x: number, y: number}, progressAt: number, last: {x: number, y: number}, look?: string, isLow?: boolean, wantsLow?: boolean, respawnAt?: number, vanishAt?: number, protectedUntil?: number }>} */
+/** @type {Map<number, { behavior: any, velocity: {x: number, y: number}, progressAt: number, last: {x: number, y: number}, look?: string, respawnAt?: number, vanishAt?: number, protectedUntil?: number }>} */
 const brains = new Map();
 
-export const botControllers = () => Instance.GetAllPlayerControllers().filter((c) => c.IsConnected() && c.IsBot());
+const SPECTATORS = 1;
+const allBots = () => Instance.GetAllPlayerControllers().filter((c) => c.IsConnected() && c.IsBot());
+/** The bots that take part. The others wait among the spectators, see seatBots. */
+export const botControllers = () => allBots().filter((c) => c.GetTeamNumber() > SPECTATORS);
 
-export function setBotCount(count) {
-    Console.ServerCommand(`bot_quota ${count}`);
-}
-
-/** New bots join the team on their own; the ones already here have to be moved. */
-export function setBotTeam(settings) {
-    const { enemy } = choice(settings, "team"), { value } = CHOICES.team.find((t) => t.id === enemy);
+/**
+ * Seats `count` bots in the team opposite the player. New ones join it on their own, the ones already here have to be moved.
+ * Nobody is ever kicked: the engine keeps counting bots that were kicked out of a team, and after ten of them it is full for good.
+ */
+export function seatBots(settings, count) {
+    const { enemy } = choice(settings, "team"), { value } = CHOICES.team.find((t) => t.id === enemy), bots = allBots();
     Console.ServerCommand(`bot_join_team ${enemy.toUpperCase()}`);
-    for (const c of botControllers()) if (c.GetTeamNumber() !== value) c.JoinTeam(value);
+    bots.forEach((c, i) => {
+        const team = i < count ? value : SPECTATORS;
+        if (c.GetTeamNumber() !== team) c.JoinTeam(team);
+    });
+    Console.ServerCommand(`bot_quota ${Math.max(count, bots.length)}`);
 }
 
 export const botPositions = () =>
@@ -44,55 +50,20 @@ function paint(pawn, color) {
 }
 
 /**
- * Scripts cannot make a bot crouch. The convar bot_force_duck can, but it means every living bot, and it is a latch: a bot that was up for one tick
- * of it stays down after it is switched off, until its pawn is reset. So it is only switched on until the right ones start to get down, which takes
- * a tick or two, and everyone else is reset before their crouch shows. A reset keeps place and speed, but not the health and the look.
+ * Scripts cannot make a bot crouch, but its behaviour tree can (scripts/ai/aim_reflex.kv3). The tree cannot ask the script either, only look at the bot:
+ * whoever carries a pistol gets down. It is never drawn, so nobody sees it.
  */
-let duckPulse = 0;
-const LONGEST_PULSE = 5;
-const isGettingDown = (pawn) => pawn.IsDucking() || pawn.IsDucked();
-
-function standUp(pawn, brain) {
-    const health = pawn.GetHealth(), armor = pawn.GetArmor(), hasHelmet = pawn.HasHelmet();
-    pawn.Reset();
-    pawn.SetHealth(health);
-    pawn.SetArmor(armor);
-    pawn.SetHasHelmet(hasHelmet);
-    if (brain.look) pawn.SetModel(brain.look);
-    if (brain.protectedUntil !== undefined) paint(pawn, PROTECTED_COLOR);
-    brain.isLow = false;
-}
-
-function changeStances() {
-    let isPulseNeeded = false;
-    for (const c of botControllers()) {
-        const brain = brains.get(c.GetPlayerSlot()), pawn = c.GetPlayerPawn();
-        if (!brain?.behavior || !pawn?.IsAlive() || !brain.isLow === !brain.wantsLow) continue;
-        if (brain.wantsLow) isPulseNeeded = true;
-        else standUp(pawn, brain);
-    }
-    if (!isPulseNeeded || duckPulse) return;
-    duckPulse = 1;
-    Console.SetConvar("bot_force_duck", true);
-}
-
-/** Ends the pulse once it has worked. Has to run in every tick, also in those in which the bots are paused. */
-export function settleStances() {
-    if (!duckPulse) return;
-    const living = botControllers().map((c) => ({ brain: brains.get(c.GetPlayerSlot()), pawn: c.GetPlayerPawn() })).filter(({ brain, pawn }) => brain && pawn?.IsAlive());
-    if (duckPulse++ < LONGEST_PULSE && living.some(({ brain, pawn }) => brain.wantsLow && !isGettingDown(pawn))) return;
-    duckPulse = 0;
-    Console.SetConvar("bot_force_duck", false);
-    for (const { brain, pawn } of living) {
-        if (brain.wantsLow) brain.isLow = isGettingDown(pawn);
-        else standUp(pawn, brain);
-    }
+const SIGNAL = "weapon_glock";
+function setStance(pawn, isLow) {
+    const signal = pawn.FindWeaponBySlot(CSGearSlot.PISTOL);
+    if (isLow && !signal) pawn.GiveNamedItem(SIGNAL, false);
+    if (!isLow && signal) pawn.DestroyWeapon(signal);
 }
 
 function deploy(controller, settings, now) {
     const pawn = controller.GetPlayerPawn();
     if (!(pawn instanceof CSPlayerPawn)) return;
-    if (!pawn.IsAlive() || isGettingDown(pawn)) pawn.Reset();
+    if (!pawn.IsAlive()) pawn.Reset();
     const taken = [...brains.values()].map((b) => b.behavior?.spot).filter(Boolean);
     const behavior = createBehavior(settings.movement, {
         sector: settings.sector,
@@ -178,8 +149,8 @@ export function updateBots(settings, now, dt, onBreach) {
         }
 
         const position = pawn.GetAbsOrigin();
-        const goal = brain.behavior.step(position, now);
-        brain.wantsLow = goal.duck === true;
+        const isLow = pawn.IsDucking() || pawn.IsDucked(), goal = brain.behavior.step(position, now, isLow);
+        setStance(pawn, goal.duck === true);
         if (goal.breached) {
             onBreach(pawn);
             if (!isCalm) brain.vanishAt = now + VANISH_TIME;
@@ -192,13 +163,10 @@ export function updateBots(settings, now, dt, onBreach) {
         if (!goal.stop) {
             const dx = goal.x - position.x, dy = goal.y - position.y, d = Math.hypot(dx, dy);
             // Ease into the target so a peek ends on its mark instead of orbiting it.
-            const pace = Math.min(goal.duck ? speed * CROUCH_PACE : speed, d * 9);
+            const pace = Math.min(isLow ? speed * CROUCH_PACE : speed, d * 9);
             if (d > 1) wanted = { x: (dx / d) * pace, y: (dy / d) * pace };
         }
-        const change = { x: wanted.x - brain.velocity.x, y: wanted.y - brain.velocity.y };
-        const step = Math.min(1, (ACCELERATION * dt) / (Math.hypot(change.x, change.y) || 1));
-        brain.velocity.x += change.x * step;
-        brain.velocity.y += change.y * step;
+        brain.velocity = walk(brain.velocity, wanted, dt);
         pawn.Move({ velocity: { ...brain.velocity, z: pawn.GetAbsVelocity().z } });
 
         const yaw = (Math.atan2(-position.y, -position.x) * 180) / Math.PI;
@@ -211,5 +179,4 @@ export function updateBots(settings, now, dt, onBreach) {
             deploy(controller, settings, now);
         }
     }
-    changeStances();
 }
